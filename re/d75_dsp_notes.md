@@ -161,6 +161,17 @@ Not mapped yet: `REGION`, the glyph tables, `DISP_GATE`, `LAYOUT_*`, `DISP_MODE`
   loader reported `IMAGE_DATA`, `DATA_00E0` and `FONT_DATA` as current, so V1.02 ships the same DSP image
   (`Dp1.01.00R00`) as V1.03. Recovery image: `backups/d75/TH-D75_V103_stock_plaintext.KEX` (gitignored).
 
+## Live checks (2026-12-13, radio on V1.03 with thd75-fw's `normal-gm-ddr-read`)
+
+- The audited DDR-reader image flashed in 25 s and boots. `tools/thd75mem.py probe` passes: 1, 16 and 256-byte reads,
+  and `GM FFFFFF,02` answers `N`. Read speed about 75 kB/s.
+- RAM 0xC0000000 to 0xC027FFFF equals the flashed `FIRMWARE` image exactly (plus the two overlays). So the image is
+  not modified at run time, the padding 0xC019C345 to 0xC027FFFF is 0xFF in RAM, and handler table slot 92 at
+  0xC0140394 holds 0xC00D37E1 (H).
+- That reader only covers 0xC0000000 to 0xC0FFFFFF. `d75/gmread/` is a variant whose top offset digit selects a
+  region (DSP L2, shared RAM, DSP DDR, ARM data), using a 16-instruction routine at 0xC019D000 in the padding.
+  Build: `python3 d75/gmread/build.py`, then `tools/thd75kex.py` and `tools/thd75flash.py`.
+
 ## Open
 
 1. Live L2 and DDR occupancy, and stock DSP load (needs the radio, via thd75-fw's DDR-reader patch).
