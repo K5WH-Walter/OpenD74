@@ -64,4 +64,5 @@ def main():
             print('%08x  %s' % (addr + i, d[i:i + 16].hex(' ')))
 
 
-main()
+if __name__ == '__main__':
+    main()

@@ -207,3 +207,40 @@ Not mapped yet: `REGION`, the glyph tables, `DISP_GATE`, `LAYOUT_*`, `DISP_MODE`
   holds `Dp1.01.00T01`.
 - Confirms on the D75: no DSP checksum beyond `$CA`, L2 top 0x1183F000+ is usable for code and data, CALLP
   re-encoding by `tools/dsp_patch.py` is correct for this build.
+
+## DSP memory across modes (2026-12-13, tone image, 47 snapshots about 6 s apart)
+
+Sequence: idle, DV receive, FM receive, FM transmit, DV transmit. Whole L2, DSP DDR 0xC2000000 to 0xC20A0000 and
+shared RAM 0x80000000 to 0x80001FFF were read each pass (raw data in `backups/d75/watch_modes_1.pkl`).
+
+- L2 top 0x1183ECC0 to 0x1183FFFF: nothing but our stub in any mode. Highest stock activity is 0x1183EB69.
+  0x1183E068 to 0x1183E5F8 changes (probably the stack).
+- DDR 0xC203A000 to 0xC20A0000 and 0xC201E000 to 0xC2030000: zero in every pass. DDR changes only in
+  0xC2030FFA to 0xC2035050 (about 6.5 KB, starts with DV receive, so vocoder state).
+- Shared RAM 0x80001F00 to 0x80001FFF: zero in every pass. Mailbox area changes at 0x80000000, 0x80000470,
+  0x800005F4 and 0x80001000.
+- The byte at 0x118335BA (assumed path select) stayed 0 in all sampled passes. Not confirmed as path select.
+- Frame struct 0x1182D1B8 holds ten pointers, 0x60 apart (24 x int32 each): ch0 0x1182CDF8, ch1 0x1182CE58,
+  up to ch9 0x1182D158. The pointers never change. Buffers of ch0, ch1, ch6 and ch7 changed between passes,
+  ch2 to ch5 did not.
+
+## D74 V1.11 updater now available
+
+- Extracted to `re/v111/`. `make` builds `build/opend74_dsp.bin` and `build/opend74_fw.bin` with every patch
+  site verified, so the D74 build is a working reference on this machine.
+- V1.11 DATA_00E0 is byte-identical to V1.08, so all D74 DSP work done against V1.08 stands.
+- ARM matching can now go V1.11 to D75 directly with `tools/thumb_match.py` (no V1.08 shift table needed).
+
+## Second DSP test image: channel scan (built, not flashed)
+
+`dsp_patches/chanscan`: C stub at 0x1183F000 on the two feeder CALLPs. USB audio carries frame channels 0 to 9
+in turn, one second each, each second starting with one flat block at (ch + 1) * 2000 as a marker.
+
+```sh
+T=toolchain/bin/tic6x-elf-
+${T}gcc -O1 -mlong-calls -march=c674x -mlittle-endian -msdata=none -ffreestanding -c dsp_patches/chanscan/chanscan.c -o build/chanscan.o
+${T}ld -EL -T dsp_patches/chanscan/chanscan_d75.ld -o build/chanscan.elf build/chanscan.o
+python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin build/chanscan.elf \
+    build/d75_dsp_chanscan.bin --callp 11808cc0=chanscan_entry --callp 11813cdc=chanscan_entry \
+    --bytes 5fff0=4470312e30312e3030543032:4470312e30312e3030523030
+```
