@@ -301,3 +301,15 @@ python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin b
 - GCC 15.3 for tic6x hits an internal compiler error (`emit_nop_after`, c6x.cc:4707) with
   `__attribute__((optimize("O2")))` or `("Os")` on that function, so per-function optimisation levels are out.
 - Still to do for receive: D-STAR decoder gate (inlined at 0x11809C40 on the D75), mailbox test, M17 fit.
+
+## ARM address inventory against V1.11 (2026-12-13)
+
+- The D75 DSP-message handler 0xC00D37E0 is instruction-identical to the D74's 0xC00C2CC8 (ignores cmd < 0x80),
+  so the DSP's 0x5A to 0x5F messages pass through stock D75 code the same way.
+- `dmr/arm` uses 209 distinct stock code and table addresses. `tools/thumb_match.py` on V1.11 against D75 V1.03
+  (function table from a new Ghidra project `THD74_V111`) maps 114 of them: function starts, addresses inside
+  matched functions, literals, and addresses found by a masked 16-halfword comparison near the neighbour's shift.
+  Result in `re/d75_arm_map.txt`.
+- 95 are open: rodata tables (0xC0119EE8 handler table is known: 0xC0140224; the others at 0xC011xxxx to
+  0xC015xxxx need content matching), the CAT command sites around 0xC002A7xx to 0xC002B9xx (debugcat), the
+  menu table sites at 0xC00605xx, and functions that changed between the models.

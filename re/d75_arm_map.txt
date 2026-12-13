@@ -1,0 +1,210 @@
+# V1.11 -> TH-D75 V1.03 mapping of every stock ARM address used in dmr/arm (tools/thumb_match.py, 2026-12-13).
+# Unverified on hardware. 'not a known function start' / 'unmatched' lines still need manual work.
+c00000a0 -> not a known function start; neighbours c0000200 -> c0000200 (shift +0)
+c0000238 -> c0000238
+c000023a -> c000023a (shift of c0000238, 16 halfwords agree)
+c000023c -> c000023c (shift of c0000238, 16 halfwords agree)
+c000026c -> c000026c (shift of c0000238, 16 halfwords agree)
+c0003d54 -> c000409c
+c0003d56 -> c000409e (shift of c0003d54, 16 halfwords agree)
+c0003d58 -> c00040a0 (shift of c0003d54, 16 halfwords agree)
+c0003d88 -> c00040d0 (shift of c0003d54, 16 halfwords agree)
+c000fd58 -> c0010ad8
+c00105de -> c00113ca
+c0010824 -> c0011610
+c00108da -> c00116c6
+c00115ac -> c001239c
+c0011f18 -> c0012d76
+c001a89e -> not a known function start; neighbours c001a584 -> c001ca50 (shift +24cc), c001aa68 -> c001d070 (shift +2608)
+c001ada0 -> c001d3a8
+c001c4e4 -> c001eaec
+c001c4f2 -> c001eafa
+c001c612 -> c001ec1a
+c001c648 -> c001ec50
+c001d5c0 -> c001fd94
+c001d5fc -> c001fdd0
+c001d6a2 -> c001fe76
+c0023414 -> c0025fdc
+c0025a76 -> c0028916
+c002a6cc -> c002e088 (search near c002e084, 16 halfwords agree)
+c002a71a -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002a720 -> c002e0dc (search near c002e0d8, 16 halfwords agree)
+c002a798 -> c002e154 (search near c002e150, 16 halfwords agree)
+c002a7d6 -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002a7dc -> c002e198 (search near c002e194, 16 halfwords agree)
+c002a82c -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002a9d4 -> c002e3a8 (search near c002e38c, 16 halfwords agree)
+c002aa6c -> c002e440 (search near c002e424, 16 halfwords agree)
+c002aad6 -> c002e4aa (search near c002e48e, 16 halfwords agree)
+c002ab24 -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002ab5e -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002ab98 -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002abbe -> c002e592 (search near c002e576, 16 halfwords agree)
+c002ac82 -> c002e656 (search near c002e63a, 16 halfwords agree)
+c002acc0 -> c002e694 (search near c002e678, 16 halfwords agree)
+c002ad4c -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002ad6a -> c002e73e (search near c002e722, 16 halfwords agree)
+c002add4 -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002adf8 -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002ae68 -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002ae86 -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002aeac -> c002e880 (search near c002e864, 16 halfwords agree)
+c002af1c -> c002e8f0 (search near c002e8d4, 16 halfwords agree)
+c002af88 -> c002e95c (search near c002e940, 16 halfwords agree)
+c002b05a -> c002ea2e (search near c002ea12, 16 halfwords agree)
+c002b078 -> c002ea4c (search near c002ea30, 16 halfwords agree)
+c002b0b8 -> c002ea8c (search near c002ea70, 16 halfwords agree)
+c002b0d2 -> c002eaa6 (search near c002ea8a, 16 halfwords agree)
+c002b102 -> c002ead6 (search near c002eaba, 16 halfwords agree)
+c002b150 -> c002eb24 (search near c002eb08, 16 halfwords agree)
+c002b18a -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002b1da -> c002ebc0 (search near c002eb92, 16 halfwords agree)
+c002b21a -> c002ec00 (search near c002ebd2, 16 halfwords agree)
+c002b26c -> c002ec52 (search near c002ec24, 16 halfwords agree)
+c002b2be -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002b32e -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002b35e -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002b390 -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002b3ca -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002b404 -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002b46e -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002b4e4 -> c002eed0 (search near c002ee9c, 16 halfwords agree)
+c002b540 -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002b570 -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002b5a0 -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002b5dc -> c002efc8 (search near c002ef94, 16 halfwords agree)
+c002b630 -> c002f01c (search near c002efe8, 16 halfwords agree)
+c002b694 -> c002f080 (search near c002f04c, 16 halfwords agree)
+c002b6f2 -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002b722 -> c002f10e (search near c002f0da, 16 halfwords agree)
+c002b784 -> c002f174 (search near c002f13c, 16 halfwords agree)
+c002b7d2 -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002b802 -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002b832 -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002b862 -> c002f252 (search near c002f21a, 16 halfwords agree)
+c002b8ba -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002b8ea -> c002f2da (search near c002f2a2, 16 halfwords agree)
+c002b91a -> not a known function start; neighbours c002a566 -> c002df1e (shift +39b8), c002b954 -> c002f3e8 (shift +3a94)
+c002bf1e -> c002f9ba
+c002bf38 -> c002f9d4
+c002bf68 -> c002fa04 (shift of c002bf50, 16 halfwords agree)
+c002c134 -> c002fbd0
+c002ed50 -> not a known function start; neighbours c002ed28 -> c0032a08 (shift +3ce0), c002ee40 -> c0032b2c (shift +3cec)
+c002edbc -> not a known function start; neighbours c002ed28 -> c0032a08 (shift +3ce0), c002ee40 -> c0032b2c (shift +3cec)
+c002edc8 -> not a known function start; neighbours c002ed28 -> c0032a08 (shift +3ce0), c002ee40 -> c0032b2c (shift +3cec)
+c002edd4 -> not a known function start; neighbours c002ed28 -> c0032a08 (shift +3ce0), c002ee40 -> c0032b2c (shift +3cec)
+c002ede0 -> not a known function start; neighbours c002ed28 -> c0032a08 (shift +3ce0), c002ee40 -> c0032b2c (shift +3cec)
+c002ef3a -> c0032c32
+c002fa28 -> c0033820
+c002fa34 -> c003382c
+c002fdce -> not a known function start; neighbours c002fdc2 -> c0033bf6 (shift +3e34), c002fdd4 -> c0033c08 (shift +3e34)
+c002fde6 -> c0033c1a
+c00304ec -> c0034320
+c0031942 -> c0035936
+c0033ce8 -> c0037f1c (shift of c0033c88, 16 halfwords agree)
+c0033cee -> c0037f22
+c0034678 -> not a known function start; neighbours c00345de -> c003882e (shift +4250), c00346d6 -> c0038926 (shift +4250)
+c0037d4c -> c003c180
+c0037d4c -> c003c180
+c0038264 -> unmatched; neighbours c0038208 -> c003c638 (shift +4430), c0038364 -> c003c7a8 (shift +4444)
+c003975c -> unmatched; neighbours c0039726 -> c003db3c (shift +4416), c00397d2 -> c003dc10 (shift +443e)
+c003975c -> unmatched; neighbours c0039726 -> c003db3c (shift +4416), c00397d2 -> c003dc10 (shift +443e)
+c003dea0 -> unmatched; neighbours c003d7e4 -> c0042408 (shift +4c24), c003e0ea -> c0042f16 (shift +4e2c)
+c003dea2 -> not a known function start; neighbours c003d7e4 -> c0042408 (shift +4c24), c003e0ea -> c0042f16 (shift +4e2c)
+c003dea4 -> not a known function start; neighbours c003d7e4 -> c0042408 (shift +4c24), c003e0ea -> c0042f16 (shift +4e2c)
+c003decc -> not a known function start; neighbours c003d7e4 -> c0042408 (shift +4c24), c003e0ea -> c0042f16 (shift +4e2c)
+c003eb28 -> not a known function start; neighbours c003e89c -> c00437e8 (shift +4f4c), c003f7a8 -> c00448fc (shift +5154)
+c003ecec -> not a known function start; neighbours c003e89c -> c00437e8 (shift +4f4c), c003f7a8 -> c00448fc (shift +5154)
+c003ed5c -> c0043d84 (literal)
+c0053aa8 -> not a known function start; neighbours c00537c6 -> c005bb88 (shift +83c2), c0053cca -> c005c0a8 (shift +83de)
+c0053ea2 -> not a known function start; neighbours c0053cca -> c005c0a8 (shift +83de), c005477e -> c005cc58 (shift +84da)
+c0055bec -> not a known function start; neighbours c0055870 -> c005de14 (shift +85a4), c0055c20 -> c005e1c4 (shift +85a4)
+c005e5f8 -> c0068adc (c0068acc + 0x10)
+c005e614 -> not a known function start; neighbours c005e5e8 -> c0068acc (shift +a4e4), c005e638 -> c0068b28 (shift +a4f0)
+c005eba2 -> not a known function start; neighbours c005e724 -> c0068c14 (shift +a4f0), c005ef08 -> c006947c (shift +a574)
+c005f5c8 -> unmatched; neighbours c005f520 -> c0069ad4 (shift +a5b4), c005f848 -> c0069dfc (shift +a5b4)
+c005f5c8 -> unmatched; neighbours c005f520 -> c0069ad4 (shift +a5b4), c005f848 -> c0069dfc (shift +a5b4)
+c0060574 -> not a known function start; neighbours c0060204 -> c006a7cc (shift +a5c8), c0060622 -> c006ad04 (shift +a6e2)
+c0060578 -> not a known function start; neighbours c0060204 -> c006a7cc (shift +a5c8), c0060622 -> c006ad04 (shift +a6e2)
+c006057c -> not a known function start; neighbours c0060204 -> c006a7cc (shift +a5c8), c0060622 -> c006ad04 (shift +a6e2)
+c0060580 -> c006ac10 (search near c006ab48, 16 halfwords agree)
+c0060584 -> c006ac14 (search near c006ab4c, 16 halfwords agree)
+c0060588 -> not a known function start; neighbours c0060204 -> c006a7cc (shift +a5c8), c0060622 -> c006ad04 (shift +a6e2)
+c006058c -> not a known function start; neighbours c0060204 -> c006a7cc (shift +a5c8), c0060622 -> c006ad04 (shift +a6e2)
+c0060590 -> not a known function start; neighbours c0060204 -> c006a7cc (shift +a5c8), c0060622 -> c006ad04 (shift +a6e2)
+c0060594 -> c006ac24 (search near c006ab5c, 16 halfwords agree)
+c0060598 -> not a known function start; neighbours c0060204 -> c006a7cc (shift +a5c8), c0060622 -> c006ad04 (shift +a6e2)
+c006059c -> not a known function start; neighbours c0060204 -> c006a7cc (shift +a5c8), c0060622 -> c006ad04 (shift +a6e2)
+c00605a0 -> not a known function start; neighbours c0060204 -> c006a7cc (shift +a5c8), c0060622 -> c006ad04 (shift +a6e2)
+c00605a4 -> not a known function start; neighbours c0060204 -> c006a7cc (shift +a5c8), c0060622 -> c006ad04 (shift +a6e2)
+c00605a8 -> not a known function start; neighbours c0060204 -> c006a7cc (shift +a5c8), c0060622 -> c006ad04 (shift +a6e2)
+c00605ac -> not a known function start; neighbours c0060204 -> c006a7cc (shift +a5c8), c0060622 -> c006ad04 (shift +a6e2)
+c006270c -> c006d19c (search near c006d09c, 16 halfwords agree)
+c006270e -> c006d19e (search near c006d09e, 16 halfwords agree)
+c00632c4 -> unmatched; neighbours c0063274 -> c006dd42 (shift +aace), c00632f2 -> c006ddfc (shift +ab0a)
+c00650d8 -> c006f3fc (search near c006f3be, 16 halfwords agree)
+c006513c -> c006f464 (search near c006f422, 16 halfwords agree)
+c006a72c -> c00751c8
+c006a72e -> c00751ca (shift of c006a72c, 16 halfwords agree)
+c006a730 -> c00751cc (shift of c006a72c, 16 halfwords agree)
+c00789c8 -> c00844a8
+c0079056 -> c0084b36 (shift of c0078fe4, 16 halfwords agree)
+c007c868 -> not a known function start; neighbours c007c374 -> c0088e70 (shift +cafc), c007ca2a -> c008952e (shift +cb04)
+c007c904 -> not a known function start; neighbours c007c374 -> c0088e70 (shift +cafc), c007ca2a -> c008952e (shift +cb04)
+c007f284 -> not a known function start; neighbours c007ebd0 -> c008c588 (shift +d9b8), c007f830 -> c008d20c (shift +d9dc)
+c007f7f4 -> not a known function start; neighbours c007ebd0 -> c008c588 (shift +d9b8), c007f830 -> c008d20c (shift +d9dc)
+c007fef0 -> c008d8cc (shift of c007fda0, 16 halfwords agree)
+c007fef0 -> c008d8cc (shift of c007fda0, 16 halfwords agree)
+c0080954 -> c008e330
+c0098586 -> c00af022
+c00a8790 -> c00bef08
+c00aaa7e -> c00c1274
+c00b6200 -> not a known function start; neighbours c00b5832 -> c00cd17a (shift +17948), c00b6e48 -> c00ce820 (shift +179d8)
+c00ba3e0 -> c00d1854
+c00ba436 -> c00d18aa
+c00ba452 -> c00d18c6 (shift of c00ba436, 16 halfwords agree)
+c00ba476 -> c00d18ea
+c00ba49a -> c00d190e
+c00ba4c0 -> c00d1934 (shift of c00ba49a, 16 halfwords agree)
+c00ba500 -> c00d1974 (shift of c00ba49a, 16 halfwords agree)
+c00ba590 -> c00d1a04
+c00ba604 -> c00d1a78 (shift of c00ba5e4, 16 halfwords agree)
+c00ba656 -> c00d1aca (shift of c00ba5e4, 16 halfwords agree)
+c00ba65e -> c00d1ad2 (shift of c00ba5e4, 16 halfwords agree)
+c00ba926 -> c00d1d9a
+c00c24c4 -> c00d2ebc
+c00c2504 -> c00d2efc
+c00c2cc8 -> c00d37e0 (search near c00d37f6, 16 halfwords agree)
+c00c2d20 -> c00d3838 (search near c00d384e, 16 halfwords agree)
+c00c2d32 -> not a known function start; neighbours c00c2b2c -> c00d365a (shift +10b2e), c00c2dcc -> c00d38f8 (shift +10b2c)
+c00c561e -> not a known function start; neighbours c00c55ac -> c00d6490 (shift +10ee4), c00c5680 -> c00d6590 (shift +10f10)
+c00c582c -> not a known function start; neighbours c00c574a -> c00d66d0 (shift +10f86), c00c58f4 -> c00d6878 (shift +10f84)
+c00c5898 -> unmatched; neighbours c00c574a -> c00d66d0 (shift +10f86), c00c58f4 -> c00d6878 (shift +10f84)
+c0119ee8 -> not a known function start; neighbours c01126e2 -> c013775a (shift +25078), c012e2c4 -> c014b2e8 (shift +1d024)
+c011a058 -> not a known function start; neighbours c01126e2 -> c013775a (shift +25078), c012e2c4 -> c014b2e8 (shift +1d024)
+c011a144 -> not a known function start; neighbours c01126e2 -> c013775a (shift +25078), c012e2c4 -> c014b2e8 (shift +1d024)
+c011a148 -> not a known function start; neighbours c01126e2 -> c013775a (shift +25078), c012e2c4 -> c014b2e8 (shift +1d024)
+c011ea70 -> not a known function start; neighbours c01126e2 -> c013775a (shift +25078), c012e2c4 -> c014b2e8 (shift +1d024)
+c011f87c -> not a known function start; neighbours c01126e2 -> c013775a (shift +25078), c012e2c4 -> c014b2e8 (shift +1d024)
+c0128e1c -> c015a5a0 (literal)
+c012dcfc -> c015f534 (literal)
+c012e1d8 -> c015fa10 (literal)
+c012ed3c -> not a known function start; neighbours c012ed20 -> c014bd8c (shift +1d06c), c012ee80 -> c014bef0 (shift +1d070)
+c012ed42 -> not a known function start; neighbours c012ed20 -> c014bd8c (shift +1d06c), c012ee80 -> c014bef0 (shift +1d070)
+c012f0f0 -> c014c160 (c014c158 + 0x8)
+c012f106 -> not a known function start; neighbours c012f100 -> c014c170 (shift +1d070), c01301ec -> c014acc0 (shift +1aad4)
+c012f118 -> c014c188 (shift of c012f100, 16 halfwords agree)
+c012f138 -> c014c1a8 (literal)
+c013014e -> not a known function start; neighbours c012f100 -> c014c170 (shift +1d070), c01301ec -> c014acc0 (shift +1aad4)
+c013016e -> not a known function start; neighbours c012f100 -> c014c170 (shift +1d070), c01301ec -> c014acc0 (shift +1aad4)
+c013d384 -> not a known function start; neighbours c013c67c -> c014aa78 (shift +e3fc), c0140290 -> c016e138 (shift +2dea8)
+c013d3ac -> not a known function start; neighbours c013c67c -> c014aa78 (shift +e3fc), c0140290 -> c016e138 (shift +2dea8)
+c013d564 -> not a known function start; neighbours c013c67c -> c014aa78 (shift +e3fc), c0140290 -> c016e138 (shift +2dea8)
+c013d58c -> not a known function start; neighbours c013c67c -> c014aa78 (shift +e3fc), c0140290 -> c016e138 (shift +2dea8)
+c013db98 -> not a known function start; neighbours c013c67c -> c014aa78 (shift +e3fc), c0140290 -> c016e138 (shift +2dea8)
+c013dbb8 -> not a known function start; neighbours c013c67c -> c014aa78 (shift +e3fc), c0140290 -> c016e138 (shift +2dea8)
+c0147e78 -> not a known function start; neighbours c0146720 -> c0175188 (shift +2ea68), c0148a30 -> c014d862 (shift +4e32)
+c0150430 -> not a known function start; neighbours c014e146 -> c017af52 (shift +2ce0c), c01505fa -> c017d9b2 (shift +2d3b8)
+c01644b8 -> c0192884 (search near c0192818, 16 halfwords agree)
+c0170000 -> c019e500 (shift of c016c876, 16 halfwords agree)
+c01a0000 -> c01ce500 (shift of c016c876, 16 halfwords agree)
