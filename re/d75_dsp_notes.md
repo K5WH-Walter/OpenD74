@@ -313,3 +313,26 @@ python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin b
 - 95 are open: rodata tables (0xC0119EE8 handler table is known: 0xC0140224; the others at 0xC011xxxx to
   0xC015xxxx need content matching), the CAT command sites around 0xC002A7xx to 0xC002B9xx (debugcat), the
   menu table sites at 0xC00605xx, and functions that changed between the models.
+
+## Second receive image on hardware: speaker stutter from false M17 presence
+
+- `rx2_gmread.KEX` (TX-pack hook, `fe_samples` in L2): boots. Idle load mean 92k cycles per block (rx1: 106k),
+  worst 133k to 142k. TX-pack hook max 5k.
+- Symptom: speaker audio stutters on plain FM with open squelch. USB audio is continuous, so only the speaker
+  path is affected.
+- Bisect image `rx3` (hook cycling bypass / no beep poll / full, 10 s each): stutter 20 s of every 30. So the
+  branch redirection and the L2 move are fine and the cause is in the hook body.
+- Cause: with no ARM config both bands run in auto mode. The M17 receiver gets about 45 false syncs and 2.5
+  false LICH passes per second per pair of bands on noise. Each LICH pass counts as presence (`band_syncs`),
+  which sets `spk_valid` and replaces the speaker AF with silence for `HOLD_BLOCKS` (360 ms). This path is not
+  counted in "mutes".
+- Why the D74 does not show it: a squelched band there is flat (variance test, `idle_run`) and is skipped. On
+  the D75 channels 0 and 1 carry discriminator noise at RMS about 3000 even when squelched, so no band is ever
+  skipped. Open item: find a squelch state on the D75 (or add a noise squelch) before auto mode is usable. It
+  also costs CPU, since both bands always run.
+- Fix for now: builds without Codec2 (`M17=0`) compile the M17 receiver out (`m17_on` is 0). Image `rx4`,
+  version `Dp1.01.00O04`, `$CA` 0x1CD1. DMR false syncs on noise remain (3 in several minutes), each a 360 ms
+  gap.
+- Stock stack: fill pattern 0xBEBEBEBE, top near 0x1183E600, high-water mark near 0x1183DF10, still fill at
+  0x1183D800. The hook's use of the stock stack is not a concern.
+- `make d75-dsp` takes `D75_EXTRA` (extra defines) and `D75_VER` (hex of the last three version characters).

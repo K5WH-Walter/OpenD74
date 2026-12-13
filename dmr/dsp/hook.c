@@ -168,7 +168,12 @@ static uint32_t pg_pages, pg_dropped, pg_chunks;
 /* debug control word in shared RAM (written with thd74dbg poke): {magic "CTRL", flags};
    bit 0 = NXDN RX off, bit 1 = POCSAG RX off */
 #define DBGCTL_ADDR 0x80001FA0u
+#ifdef NO_M17                              /* no Codec2: no M17 receiver either (its false LICHs on noise count as presence and silence the speaker) */
+static int nxdn_on = 1, pocsag_on = 1;
+#define m17_on 0
+#else
 static int nxdn_on = 1, pocsag_on = 1, m17_on = 1;
+#endif
 /* M17 TX mic source (0 = the TX callback's input, 1 = 0x11827370, 2 = 0x11827390) and gain code (0 = x32768, else
    x32768 * 2^((v - 8) / 2)): debug control word bits 8-9 (0 = default source 1, 1 -> 0, 2 -> 2) and 12-15 */
 static int mic_src = 1, mic_gain_code, m17_npre_ovr, m17_nlsf_ovr, m17_nlead_ovr;   /* + M17 preamble frames: bits
@@ -184,7 +189,9 @@ COLD SMALL static void dbgctl_read(void)
     for (w = 0; w < 10000 && *l1diwc; w++) ;
     nxdn_on = !(m[0] == 0x4C525443u && (m[1] & 1));
     pocsag_on = !(m[0] == 0x4C525443u && (m[1] & 2));
+#ifndef NO_M17
     m17_on = !(m[0] == 0x4C525443u && (m[1] & 4));
+#endif
     {
         int v = m[0] == 0x4C525443u ? (int)((m[1] >> 8) & 3) : 0;
         mic_src = v == 0 ? 1 : v == 1 ? 0 : 2;

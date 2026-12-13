@@ -28,12 +28,14 @@ dsp:
 
 # TH-D75 V1.03, receive only, experimental (re/d75_dsp_notes.md). No M17 yet (does not fit), no ARM messages. Speaker override through the TX pack.
 D75_STOCK ?= re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin
+D75_EXTRA ?=
+D75_VER ?= 4f3032
 d75-dsp:
 	$(MAKE) -C dmr/dsp clean
 	$(MAKE) -C dmr/dsp image M17=0 ENTRY=entry_d75 LDS=link_d75.ld STOCK=../../$(D75_STOCK) IMAGE=../../build/d75_dsp_rx.bin \
-	    EXTRA="-DD75 -DD75_NOMB" CALLPS="--callp 11808cc0=dmr_hook --callp 11813cdc=dmr_hook \
+	    EXTRA="-DD75 -DD75_NOMB $(D75_EXTRA)" CALLPS="--callp 11808cc0=dmr_hook --callp 11813cdc=dmr_hook \
 	    --b 11814d2c=dmr_txpack_l2 --b 11814d38=dmr_txpack_l2 \
-	    --bytes 5fff0=4470312e30312e30304f3032:4470312e30312e3030523030"
+	    --bytes 5fff0=4470312e30312e3030$(D75_VER):4470312e30312e3030523030"
 
 arm:
 	$(MAKE) -C dmr/arm -B debugimage EXTRA=-DCALLERID_DEBUG=1 LOGO="$(LOGO)" \
