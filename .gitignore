@@ -12,7 +12,9 @@ __pycache__/
 # ---- vendor material (Kenwood updaters, firmware dumps) — obtain the official
 #      updater and extract with tools/thd74fw.py (see README)
 TH-D74_V1*/
+TH-D75_V1*/
 TH-D74_V1*.zip
+TH-D75_V1*.zip
 *.exe
 *.chm
 re/v111/
