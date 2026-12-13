@@ -286,3 +286,18 @@ python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin b
   Worst blocks 137k to 184k (YSF FICH spike 82.8k, NXDN 44.6k), the same spikes the D74 list has.
 - Private stack use 6864 bytes.
 - So DDR execution costs about 26 %. The front end's inner loops are the first candidates for the 4.8 KB of L2.
+
+## Second receive image: speaker path and front end in L2 (2026-12-13, built, not flashed)
+
+- TX pack hook. The D75 Swi body reaches the stock TX pack 0x11818E80 through two plain `B` instructions
+  (0x11814D2C after a `bnop` to 0x11814D42, and 0x11814D38), not a CALLP. In both paths the group at 0x11814D42
+  (B4 = A10, B3 = 0x11814D4C, A4 = A11) executes in a delay slot before the branch lands, so the target sees a
+  normal call. `tools/dsp_patch.py --b SITE=TARGET` retargets them to `dmr_txpack_l2` (`entry_d75.S`), which
+  jumps to `dmr_txpack` in DDR. That gives the speaker override (decoded voice), mute and beep code a place to run.
+- L2. `dmr_rx_process` is 8.4 KB, too big for the 4.8 KB free. Under `D75` its per-sample loop is a separate
+  function `fe_samples` in L2 (4.0 KB with the FIR unrolled 5 instead of 10, the window recompute moved to DDR).
+  The D74 source path is unchanged and `build/opend74_dsp.bin` is byte-identical (sha256 46678c36...).
+  L2 now ends at 0x1183FDC0, 576 bytes left. NXDN, POCSAG and vocoder hot code still run from DDR.
+- GCC 15.3 for tic6x hits an internal compiler error (`emit_nop_after`, c6x.cc:4707) with
+  `__attribute__((optimize("O2")))` or `("Os")` on that function, so per-function optimisation levels are out.
+- Still to do for receive: D-STAR decoder gate (inlined at 0x11809C40 on the D75), mailbox test, M17 fit.

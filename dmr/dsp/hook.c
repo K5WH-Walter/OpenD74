@@ -73,7 +73,9 @@ COLD void *memcpy(void *d, const void *s, unsigned n) { unsigned char *p = d; co
 #ifdef D75                                /* TH-D75 V1.03 (re/d75_dsp_notes.md) */
 #define CHAN(b) (((int32_t **)0x1182D1B8)[b])
 #define IPC_SEQ_ADDR 0x800098A0u
+#define STOCK_TXPACK 0x11818E80u
 #else
+#define STOCK_TXPACK 0x11815120u
 #define CHAN(b) (((int32_t **)0x118273F0)[b])
 #define IPC_SEQ_ADDR 0x8000CA60u
 #endif
@@ -1121,7 +1123,7 @@ void dmr_txpack(void *frame_struct, int pingpong)
     if (tone_seq) tone_mix(frame_struct, erased);        /* stock beeps our override / mute erased */
     dtp = read_tsc() - tp; pr_sum[3] += dtp; if (dtp > pr_max[3]) pr_max[3] = dtp;
 #ifndef HOST
-    ((txpack_t)0x11815120)(frame_struct, pingpong);
+    ((txpack_t)STOCK_TXPACK)(frame_struct, pingpong);
 #endif
 }
 

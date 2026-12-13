@@ -99,3 +99,14 @@ txmod_dv_ret:
         .align  8
 dmr_tx_old_sp:
         .space  8
+
+; TX pack: the D75 Swi body reaches the stock TX pack 0x11818E80 with two plain B instructions (0x11814D2C,
+; 0x11814D38; A4 = frame struct, B4 = ping-pong, B3 = 0x11814D4C, all set by the time the branch lands).
+; Both are retargeted here; dmr_txpack is in DDR, out of B range, and returns through B3 like the stock routine.
+        .text
+        .global dmr_txpack_l2
+dmr_txpack_l2:
+        mvkl    .S2     dmr_txpack, B5
+        mvkh    .S2     dmr_txpack, B5
+        b       .S2     B5
+        nop     5

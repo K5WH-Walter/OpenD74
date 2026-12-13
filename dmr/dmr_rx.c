@@ -399,7 +399,30 @@ RX_COLD void dmr_rx_init(dmr_rx_t *rx, dmr_voice_cb vcb, dmr_event_cb ecb, void 
     }
 }
 
+#if defined(__TMS320C6X__) && defined(D75)
+#define FE_SPLIT 1
+/* exact window sums, once per ring turn: in DDR on the D75 to save L2 (same code as the block in the loop below) */
+static RX_COLD void fe_recompute(dmr_rx_t *rx, const float *r, double *S, double *Q)
+{
+    double s0 = 0, q0 = 0;
+    int k, a;
+    for (k = 0; k < 24; k++) {
+        s0 += (double)r[k]; q0 += (double)(r[k] * r[k]);
+        for (a = 0; a < rx->n_aux; a++)
+            if (k == rx->aux_head[a]) { S[1 + a] = -s0 + (double)r[k]; Q[1 + a] = -q0 + (double)(r[k] * r[k]); }
+    }
+    for (a = 0; a < rx->n_aux; a++) { S[1 + a] += s0; Q[1 + a] += q0; }
+    S[0] = s0; Q[0] = q0;
+}
+#endif
+
+/* D74: one function, all of it in L2. D75: only 4.8 KB of L2 is free, so the per-sample loop is split off into
+   fe_samples (L2) and the burst service stays in DDR (re/d75_dsp_notes.md). The D74 code must not change. */
+#ifdef FE_SPLIT
+static __attribute__((section(".l2text"), noinline)) void fe_samples(dmr_rx_t *rx, const int16_t *x, int n)
+#else
 void dmr_rx_process(dmr_rx_t *rx, const int16_t *x, int n)
+#endif
 {
     int s, k, i, a;
     for (s = 0; s < n; s++) {
@@ -415,7 +438,11 @@ void dmr_rx_process(dmr_rx_t *rx, const int16_t *x, int n)
             /* 40 symmetric pairs, 4 independent partial sums (breaks the ADDSP latency chain) */
             float a0 = 0, a1 = 0, a2 = 0, a3 = 0;
             const float *hh = dmr_rrc_taps, *lo = w, *hi = w + DMR_RRC_NTAPS - 1;
+#ifdef FE_SPLIT
+#pragma GCC unroll 5
+#else
 #pragma GCC unroll 10
+#endif
             for (k = 0; k < (DMR_RRC_NTAPS - 1) / 2; k += 4) {
                 a0 += hh[k]     * (lo[k]     + hi[-k]);
                 a1 += hh[k + 1] * (lo[k + 1] + hi[-k - 1]);
@@ -438,6 +465,9 @@ void dmr_rx_process(dmr_rx_t *rx, const int16_t *x, int n)
             }
             r[pi] = acc; r[pi + 24] = acc;
             r = &r[pi + 1];                       /* r[0..23] = oldest..newest */
+#ifdef FE_SPLIT
+            if (pi == 23u) fe_recompute(rx, r, S, Q);
+#else
             if (pi == 23u) {                      /* exact recompute once per ring turn */
                 double s0 = 0, q0 = 0;
                 for (k = 0; k < 24; k++) {
@@ -448,6 +478,7 @@ void dmr_rx_process(dmr_rx_t *rx, const int16_t *x, int n)
                 for (a = 0; a < rx->n_aux; a++) { S[1 + a] += s0; Q[1 + a] += q0; }
                 S[0] = s0; Q[0] = q0;
             }
+#endif
         }
 
         if (t >= 24 * DMR_SPS + DMR_RRC_NTAPS) {
@@ -497,6 +528,15 @@ void dmr_rx_process(dmr_rx_t *rx, const int16_t *x, int n)
         }
         rx->t = t + 1;
     }
+#ifdef FE_SPLIT
+    (void)i;
+}
+
+void dmr_rx_process(dmr_rx_t *rx, const int16_t *x, int n)
+{
+    int i;
+    fe_samples(rx, x, n);
+#endif
     /* service due burst decodes once per block; at most one per call to bound the
        worst-case block time (others wait <= 0.5 ms, well inside the ring look-back).
        Burst A (sync) entries first so their levels propagate to B..F. */

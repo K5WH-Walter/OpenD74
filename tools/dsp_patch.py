@@ -9,6 +9,7 @@
   Refuses to overwrite non-zero stock bytes (patches must go into free space).
 - --callp SITE=TARGET re-encodes an existing CALLP at SITE (must decode as
   CALLP) so it calls TARGET (symbol name from the ELF, or hex address).
+- --b SITE=TARGET does the same for an unconditional `B label` (the TH-D75 reaches its TX pack that way).
 - --bytes FILEOFF=HEX:EXPECTHEX replaces bytes at a file offset, checking the old bytes (same length; e.g. the
   TH-D75 version field at 0x5fff0, which must change or the D75 loader skips the segment).
 - Verifies the result with tic6x objdump and prints the patched instructions.
@@ -45,9 +46,10 @@ def elf_symbols(elf):
     return {p[2]: int(p[0], 16) for p in (l.split() for l in out.splitlines()) if len(p) == 3}
 
 
-def encode_callp(word, site, target):
-    if (word >> 28) & 0xF != 0x1 or (word >> 2) & 0x1F != 0b00100:
-        raise ValueError(f'instruction at {site:#x} ({word:#010x}) is not a CALLP')
+def encode_callp(word, site, target, kind=0x1):
+    # CALLP and unconditional B share the layout: top nibble 1 / 0, cst21 at bit 7, PC-relative to the fetch packet
+    if (word >> 28) & 0xF != kind or (word >> 2) & 0x1F != 0b00100:
+        raise ValueError(f'instruction at {site:#x} ({word:#010x}) is not a {"CALLP" if kind else "B"}')
     disp = (target - (site & ~0x1F)) >> 2
     if not -(1 << 20) <= disp < (1 << 20):
         raise ValueError(f'CALLP target {target:#x} out of range from {site:#x}')
@@ -69,16 +71,16 @@ def main():
     args = sys.argv[4:]
     sites = []
     for i, a in enumerate(args):
-        if a == '--callp':
+        if a in ('--callp', '--b'):
             site_s, tgt_s = args[i + 1].split('=')
             site = int(site_s, 16)
             tgt = syms[tgt_s] if tgt_s in syms else int(tgt_s, 16)
             fo = file_off(site)
             w = struct.unpack_from('<I', img, fo)[0]
-            nw = encode_callp(w, site, tgt)
+            nw = encode_callp(w, site, tgt, 1 if a == '--callp' else 0)
             struct.pack_into('<I', img, fo, nw)
             sites.append(site)
-            print(f'callp @ {site:#010x}: {w:#010x} -> {nw:#010x} (-> {tgt:#x})')
+            print(f'{a[2:]:5} @ {site:#010x}: {w:#010x} -> {nw:#010x} (-> {tgt:#x})')
         elif a == '--bytes':
             off_s, val = args[i + 1].split('=')
             new, old = (bytes.fromhex(x) for x in val.split(':'))
