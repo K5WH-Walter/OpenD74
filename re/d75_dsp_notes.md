@@ -375,3 +375,22 @@ python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin b
   giving up on the DSP. Treat the budget as a hard limit.
 - Interim guard, image `rx7` (`Dp1.01.00O07`): with no ARM config (`D75_NOMB`), band A defaults to stock only
   (`RXM_DSTAR`, nothing of ours runs) and band B stays auto. Remove when the ARM publishes RXCFG.
+
+## Squelch flag candidates (memory snapshots across one signal-to-noise transition on band B)
+
+- Method: 45 snapshots of L2 0x11820000 to 0x1183E000 and shared 0x80000000 to 0x80010000, single band B on a
+  hotspot frequency. Band B went from DMR signal (snapshots 0 to 10) to noise (12 to 44). Bytes constant in each
+  phase and different between them: 60 in L2, 15 in shared.
+- The ARM-to-DSP sequence byte 0x80000002 stepped once at the transition, so the ARM sends one command when the
+  squelch closes.
+- Flag candidates, 01 with signal and 00 with noise:
+  - shared 0x8000047A, in a block the ARM publishes just below the tone list at 0x80000480 (same address as the
+    D74's `BEEP_LIST`). Neighbours: `11 00 [01] 00`.
+  - L2 0x11829DA6, the DSP's copy of that block.
+  - L2 0x118305E5 (`00 01 [01] 01 00`), L2 0x1182A3A2 and shared 0x80001132 (inside structures with counters).
+- Not known yet: which byte belongs to band A, and what the flag does with tone squelch or DV mode. Needs one
+  snapshot run in dual band with the squelch opened on each band in turn.
+- Reading hot DSP variables through gmread is unreliable: the DSP's L1D cache holds them and memory shows stale
+  values (the hook's `s16` buffer read the same 24 samples for 10 s). Values the ARM writes to shared RAM, and
+  DSP variables written rarely, read correctly.
+- `rx7_gmread.KEX` built and dry-run clean, not flashed.
