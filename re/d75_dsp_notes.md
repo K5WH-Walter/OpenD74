@@ -254,3 +254,24 @@ python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin b
   RMS 212, ch0 unchanged. So ch0 = band A discriminator, ch1 = band B discriminator, same as the D74, and the
   D74 scaling `p[i] >> 16` fits.
 - Recordings: `captures/d75_chanscan_idle.wav`, `captures/d75_chanscan_ab.wav`.
+
+## Receive-only OpenD74 DSP build for the D75 (2026-12-13, built, not flashed)
+
+`make d75-dsp` -> `build/d75_dsp_rx.bin`. Changes are behind `-DD75`; the D74 build still verifies all six CALLPs.
+
+- `hook.c` needs three D75 addresses for receive: frame struct 0x1182D1B8, IPC sequence byte 0x800098A0
+  (D74 0x8000CA60), and the mailbox send. Every other stock address in `hook.c` is in TX code that is only
+  reached through the TX CALLPs, which the D75 build does not install.
+- Mailbox send: the D74 trampolines 0x1181FE00 (L1D writeback, 0x8000BE60) and 0x1181FDE0 (send, 0x800043C0)
+  have no D75 counterpart. The D75 inlines both at 0x1180F85C to 0x1180F8CC: L1DWB 0x01845040 = 1, mb[2] = seq,
+  seq++, mb[0] |= 0x80, call 0x118299E0 (trampoline to 0x80002400, the D74's 0x80002000) with 1, CHIPSIG
+  0x01C14174 and +4 = 4. `mb_send` repeats that under `D75`. Untested, and `-DD75_NOMB` disables it for now.
+  The earlier automatic match 0x1181FDE0 -> 0x11829880 was wrong (trampolines look alike).
+  The D75 sender also keeps an 8-entry queue of 17-byte messages (indices at B14+72 and B14+76).
+- Layout (`link_d75.ld`): only the entry stub is in L2 (0x1183ED00, 288 bytes + 512 bss). Everything else is
+  in DDR from 0xC203A000. `entry_d75.S` makes a far call because DDR is out of CALLP range.
+- Size without M17: text 230 KB, rodata 44 KB, bss 131 KB, `__ddr_end` 0xC209CD24 of 0xC209FFE0. With M17
+  (Codec2, 122 KB) the link is over by about 100 KB. Candidates: bss into 0xC201E000 to 0xC2030000 (72 KB,
+  zero in every mode) or outside the image window, drop POCSAG (user's first choice to drop), then a mode.
+- Not hooked yet: TX pack (speaker override, beeps), D-STAR decoder gate, TX modulators. So this image decodes
+  and reports over USB status packets (`tools/dmr_pkt.py`) but plays nothing and sends nothing to the ARM.

@@ -12,10 +12,14 @@ IMAGE  ?= $(ROOT)/build/dsp_dmr.bin
 EXTRA  ?=
 # DMR TX test: make image TXCALLP=--callp\ 1180bd8c=dmr_txmod
 TXCALLP ?=
+# TH-D75: make image LDS=link_d75.ld STOCK=<D75 DATA_00E0> CALLPS="..." EXTRA=-DD75 (see re/d75_dsp_notes.md)
+LDS    ?= link.ld
+CALLPS ?= --callp 11804c54=dmr_hook --callp 1180b790=dmr_hook --callp 11814ec0=dmr_txpack --callp 1180bb34=dstar_dec_a
 CFLAGS := -O3 -I../codec2 -ffast-math -mlong-calls -march=c674x -mlittle-endian -msdata=none \
           -ffreestanding -fno-common -Wall -Wno-unused-variable -Wno-unused-but-set-variable $(EXTRA)
 # -msdata=none is mandatory: B14 is the stock firmware's data-page pointer.
-OBJS   := entry.o hook.o dmr_rx.o dmr_tx.o ysf_rx.o ysf_tx.o golay24.o nxdn_rx.o nxdn_tx.o k5.o pocsag_rx.o m17.o m17_rx.o m17_tx.o voc.o mbelib.o ambe3600x2450.o ecc.o mini_libc.o
+ENTRY  ?= entry
+OBJS   := $(ENTRY).o hook.o dmr_rx.o dmr_tx.o ysf_rx.o ysf_tx.o golay24.o nxdn_rx.o nxdn_tx.o k5.o pocsag_rx.o m17.o m17_rx.o m17_tx.o voc.o mbelib.o ambe3600x2450.o ecc.o mini_libc.o
 
 # D-STAR -> AMBE+2 transcoder (GPL-2.0-or-later, mbelib-neo subset in ../vocoder/neo): XCODE=0 leaves it out.
 XCODE  ?= 1
@@ -63,7 +67,7 @@ all: dmr_hook.elf
 	$(T)-gcc $(CFLAGS) -MMD -MP -ffunction-sections -c $< -o $@
 # TX encoders for YSF / NXDN run once per frame (100 / 80 ms): size over speed (the DDR window is full)
 ysf_tx.o nxdn_tx.o: CFLAGS += -Os
-entry.o: entry.S
+$(ENTRY).o: $(ENTRY).S
 	$(T)-as -mlittle-endian -march=c674x $< -o $@
 
 xc/%.o: ../vocoder/xcode/%.c
@@ -78,8 +82,8 @@ xcode.o: $(XC_OBJS) xc_partial.ld
 	$(T)-objcopy $(addprefix --keep-global-symbol=,$(XC_KEEP)) xcode_full.o $@
 	@$(T)-size $@
 
-dmr_hook.elf: $(OBJS) link.ld
-	$(T)-gcc -mlittle-endian -nostdlib -T link.ld -o $@ $(OBJS) -lgcc
+dmr_hook.elf: $(OBJS) $(LDS)
+	$(T)-gcc -mlittle-endian -nostdlib -T $(LDS) -o $@ $(OBJS) -lgcc
 	@$(T)-nm $@ | grep -E "__l2_end|__ddr_end"
 	@test "$$($(T)-objdump -d $@ | grep -cE '[ ,(*+-]b14([ ,)]|$$)')" = 0 || (echo "ERROR: B14 used"; exit 1)
 	@test -z "$$($(T)-nm -u $@)" || (echo "ERROR: undefined symbols"; $(T)-nm -u $@; exit 1)
@@ -87,7 +91,7 @@ dmr_hook.elf: $(OBJS) link.ld
 image: dmr_hook.elf
 	@mkdir -p $(dir $(IMAGE))
 	$(PY) $(ROOT)/tools/dsp_patch.py $(STOCK) dmr_hook.elf $(IMAGE) \
-	    --callp 11804c54=dmr_hook --callp 1180b790=dmr_hook --callp 11814ec0=dmr_txpack --callp 1180bb34=dstar_dec_a $(TXCALLP)
+	    $(CALLPS) $(TXCALLP)
 	$(PY) $(ROOT)/tools/thd74flash.py flashseg --segment DATA_00E0 --image $(IMAGE) | head -1
 
 clean:

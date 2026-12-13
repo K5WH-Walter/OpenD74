@@ -70,7 +70,13 @@ static uint32_t read_tsc(void) { uint32_t v; __asm__ volatile ("mvc .s2 TSCL, %0
 static void start_tsc(void) { uint32_t z = 0; __asm__ volatile ("mvc .s2 %0, TSCL" : : "b"(z)); }
 COLD void *memset(void *d, int c, unsigned n) { unsigned char *p = d; while (n--) *p++ = (unsigned char)c; return d; }
 COLD void *memcpy(void *d, const void *s, unsigned n) { unsigned char *p = d; const unsigned char *q = s; while (n--) *p++ = *q++; return d; }
+#ifdef D75                                /* TH-D75 V1.03 (re/d75_dsp_notes.md) */
+#define CHAN(b) (((int32_t **)0x1182D1B8)[b])
+#define IPC_SEQ_ADDR 0x800098A0u
+#else
 #define CHAN(b) (((int32_t **)0x118273F0)[b])
+#define IPC_SEQ_ADDR 0x8000CA60u
+#endif
 #endif
 
 #define PKT_BITS     208
@@ -700,6 +706,10 @@ COLD static int mb_send(uint8_t cmd, const uint8_t *payload, int len)
     volatile uint32_t *l1dwbinv = (volatile uint32_t *)0x01845044u;
     uint8_t b0;
     int i;
+#ifdef D75_NOMB
+    (void)cmd; (void)payload; (void)len; (void)mb; (void)l1dwbinv; (void)b0; (void)i;
+    return 0;                                        /* first D75 images: decode only, nothing sent to the ARM */
+#endif
     *l1dwbinv = 1;                                   /* global L1D writeback-invalidate */
     for (i = 0; i < 100000 && (*l1dwbinv & 1u); i++) ;
     b0 = mb[0];
@@ -708,8 +718,22 @@ COLD static int mb_send(uint8_t cmd, const uint8_t *payload, int len)
     mb[0] = (uint8_t)(b0 & 0x70u);                   /* class 0, valid clear */
     mb[1] = cmd;
     mb[3] = (uint8_t)len;                            /* payload length */
+#ifdef D75
+    /* The D75 inlines both routines (0x1180F85C to 0x1180F8CC); same steps here. */
+    *(volatile uint32_t *)0x01845040u = 1;           /* L1D writeback */
+    {
+        volatile uint8_t *seq = (volatile uint8_t *)IPC_SEQ_ADDR;
+        volatile uint32_t *chipsig = (volatile uint32_t *)0x01C14174u;
+        uint8_t q = *seq;
+        mb[2] = q; *seq = (uint8_t)(q + 1);
+        mb[0] |= 0x80u;                              /* valid */
+        ((void (*)(int))0x118299E0u)(1);             /* stock trampoline to 0x80002400 (D74: 0x80002000) */
+        chipsig[0] = 4; chipsig[1] = 4;              /* CHIPSIG -> ARM */
+    }
+#else
     ((vfn_t)0x1181fe00u)();                          /* stock: L1D writeback */
     ((vfn_t)0x1181fde0u)();                          /* stock: seq, valid bit, CHIPSIG -> ARM */
+#endif
     return 1;
 }
 
@@ -754,7 +778,7 @@ COLD static void pg_send(void)
 
 COLD static void ann_poll(int present)
 {
-    uint8_t sq = *(volatile uint8_t *)0x8000CA60u;
+    uint8_t sq = *(volatile uint8_t *)IPC_SEQ_ADDR;
     if (sq != ipc_seq_seen) { ipc_seq_seen = sq; ipc_quiet = 0; ipc_changes++; } else if (ipc_quiet < 1000000) ipc_quiet++;
     if (!ann_pending) ann_free_block = blocks;
     if (!ann_pending && ann_cmd == 0x5A && ann_src && present && (blocks - ann_tick) >= ANN_REPEAT) {
