@@ -336,3 +336,20 @@ python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin b
 - Stock stack: fill pattern 0xBEBEBEBE, top near 0x1183E600, high-water mark near 0x1183DF10, still fill at
   0x1183D800. The hook's use of the stock stack is not a concern.
 - `make d75-dsp` takes `D75_EXTRA` (extra defines) and `D75_VER` (hex of the last three version characters).
+
+## DMR from a simplex hotspot: discriminator is clean, receiver lacks MS-sourced sync
+
+- Image `rx5` = `rx4` plus `-DDMR_TAP_BAND=1` (USB carries channel 1 at hook time). Version `Dp1.01.00O05`,
+  `$CA` 0x1E90.
+- In single-band mode the receiver that is switched off reads as an exact constant on its channel (seen: -965,
+  -7193, -7250). The hook skips it as idle. So the idle skip does work for an off band, only not for a
+  squelched one.
+- Recording `captures/d75_tapB_dmr2.wav` (band B, FM, pi-star simplex hotspot, DMR voice traffic): four clean
+  levels at about -4875, -4000, -3250, -2500 (DC -3590, outer deviation about +/-1190, RMS 830). Spectrum flat
+  to 2.4 kHz, -14 dB at 2.4 to 3.6 kHz, -29 dB above. Sync correlation against the MS-sourced patterns reaches
+  1.00 several times per second.
+- The receiver finds almost nothing because `dmr_rx.c` only knows the BS-sourced sync (`BS_VOICE_SYNC`). A
+  simplex MMDVM hotspot sends MS-sourced sync (noted as an open item in `research/ROADMAP.md`). This is not a
+  D75 problem.
+- gmread snapshots of the channel buffers do not match what the hook sees at feeder time (the buffers are
+  reused later in the block). Use the tap, not snapshots, to look at channel contents.
