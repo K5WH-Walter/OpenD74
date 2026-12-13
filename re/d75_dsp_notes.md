@@ -172,9 +172,25 @@ Not mapped yet: `REGION`, the glyph tables, `DISP_GATE`, `LAYOUT_*`, `DISP_MODE`
   region (DSP L2, shared RAM, DSP DDR, ARM data), using a 16-instruction routine at 0xC019D000 in the padding.
   Build: `python3 d75/gmread/build.py`, then `tools/thd75kex.py` and `tools/thd75flash.py`.
 
+### DSP memory, live (region-select reader, radio idle on a receive channel, two snapshots)
+
+- ARM can read DSP L2 at 0x11800000 directly. L2 code 0 to 0x29AEC equals the image: nothing patches it at run time.
+- L2 0x1183ECC0 to 0x1183FFFF (4928 B) is zero in both snapshots, and nothing above 0x1183EC94 is non-zero. This
+  supports using the L2 top for the entry stub (M to H; not yet sampled during D-STAR or TX).
+- The 15.9 KB gap 0x11836260 to 0x1183A0A0 is NOT free: 0x11836240 to 0x11839740 holds data. Only 0x11839740 to
+  0x1183A080 is zero (probably unused stack).
+- Other zero ranges in L2 while idle (largest: 0x1182E900 to 0x1182FEC0, 0x11831900 to 0x11832E80, 0x118348C0 to
+  0x11835980) are inside referenced bss, so assume other modes use them.
+- DSP DDR: 0xC2000000 to 0xC201E000 and 0xC2030000 to 0xC203A000 are in use. 0xC201E000 to 0xC2030000 (72 KB) and
+  0xC203A000 to 0xC20A0000 (408 KB) are zero and unchanged. Port `DDRFREE` = 0xC203A000 up (D74: 488 KB from
+  0xC2026000).
+- Shared RAM: highest non-zero byte below the version string is 0x8000E0BD. 0x80001F00 to 0x80001FFF, where OpenD74
+  keeps its ARM-to-DSP words, is zero.
+- Dumps are in `backups/d75/live_*.bin` (gitignored).
+
 ## Open
 
-1. Live L2 and DDR occupancy, and stock DSP load (needs the radio, via thd75-fw's DDR-reader patch).
+1. Stock DSP load per block. L2 top and DDR occupancy during D-STAR receive and during transmit.
 2. Patch points for the inlined D-STAR decoder and the two modulators.
 3. Which frame channels carry the discriminators. D75 service manual for the RX signal path.
 4. ARM patch sites.

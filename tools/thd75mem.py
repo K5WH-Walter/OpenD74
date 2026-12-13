@@ -6,9 +6,14 @@
 
 The radio answers "GM OOOOOO,LL\\r" (LL = 00 means 256) with the request echoed and two hex digits per byte.
 ADDR is absolute; --base is the base address the flashed patch reads from (default 0xC0000000, 16 MiB window).
+--regions: the radio runs d75/gmread (top offset digit selects a 1 MiB region); ADDR is translated with its table.
 """
 import argparse, sys, time
 import serial
+
+
+REGIONS = [0xC0000000, 0xC0100000, 0xC0200000, 0x11800000, 0x80000000, 0xC2000000, 0xC2100000, 0xC2200000,
+           0xC2300000, 0xC2400000, 0xC2A00000, 0xC3D00000, 0xC3E00000, 0xC2500000, 0xC2600000, 0xC3B00000]
 
 
 class Mem:
@@ -24,7 +29,12 @@ class Mem:
         return bytes.fromhex(r[10:-1].decode())
 
     def read(self, addr, n, progress=False):
-        out = bytearray(); off = addr - self.base
+        out = bytearray(); off = 0 if self.base is None else addr - self.base
+        if self.base is None:
+            r = [i for i, b in enumerate(REGIONS) if b <= addr and addr + n <= b + 0x100000]
+            if not r:
+                raise SystemExit('%#x..+%#x is not inside one region of d75/gmread' % (addr, n))
+            off = (r[0] << 20) | (addr - REGIONS[r[0]])
         while len(out) < n:
             out += self.raw(off + len(out), min(256, n - len(out)))
             if progress and len(out) % 0x10000 == 0:
@@ -36,8 +46,9 @@ class Mem:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--port', default='/dev/ttyACM0'); ap.add_argument('--base', default='c0000000')
+    ap.add_argument('--regions', action='store_true')
     ap.add_argument('cmd', choices=['read', 'probe']); ap.add_argument('args', nargs='*')
-    a = ap.parse_args(); m = Mem(a.port, int(a.base, 16))
+    a = ap.parse_args(); m = Mem(a.port, None if a.regions else int(a.base, 16))
     if a.cmd == 'probe':
         for n in (1, 16, 256):
             print('%3d bytes @ base: %s' % (n, m.raw(0, n)[:16].hex(' ')))
