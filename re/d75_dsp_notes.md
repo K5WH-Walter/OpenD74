@@ -366,3 +366,12 @@ python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin b
 - Load during the call with one band on: mean 77k to 90k cycles per block, worst block 127k to 163k (budget
   139.2k). Vocoder decode stage max 61k, band B receive max 101k. Open: the worst blocks exceed the budget, and
   dual-band reception during a call will be heavier.
+
+## Overload reboots the radio
+
+- `rx6`, dual band, both bands on the hotspot frequency (so both decoding the same DMR call): mean 117k cycles
+  per block, worst block 195k (budget 139.2k), front end alone up to 126k. Voice garbled, then the radio
+  rebooted twice and came back in single band. So sustained DSP overrun ends in a reset, presumably the ARM
+  giving up on the DSP. Treat the budget as a hard limit.
+- Interim guard, image `rx7` (`Dp1.01.00O07`): with no ARM config (`D75_NOMB`), band A defaults to stock only
+  (`RXM_DSTAR`, nothing of ours runs) and band B stays auto. Remove when the ARM publishes RXCFG.

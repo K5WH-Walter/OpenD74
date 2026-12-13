@@ -308,6 +308,10 @@ COLD SMALL static void rxmode_read(void)
     *l1dibar = RXCFG_ADDR; *l1diwc = 3;
     for (w = 0; w < 10000 && *l1diwc; w++) ;
     for (b = 0; b < 2; b++) nm[b] = m[0] == RXCFG_MAGIC && m[1 + b] < RXM_N ? (uint8_t)m[1 + b] : RXM_AUTO;
+#ifdef D75_NOMB                            /* no ARM side yet: band A stock only, band B auto. Auto on both bands with
+                                              a call on each ran 195k cycles in a block and the radio rebooted */
+    if (m[0] != RXCFG_MAGIC) nm[0] = RXM_DSTAR;
+#endif
 #else
     {
         const char *e = getenv("SIM_RXM");    /* "A,B" */
