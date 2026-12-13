@@ -155,6 +155,11 @@ Not mapped yet: `REGION`, the glyph tables, `DISP_GATE`, `LAYOUT_*`, `DISP_MODE`
 - `thd75-flash` (ref/thd75-fw) writes only seven hash-pinned artifacts. A custom image needs its admission list
   changed in a checkout, or `thd75-repack` and Kenwood's Windows updater. USB ID 2166:9023, 576000 baud cleartext.
 - Neither path writes below flash 0x200000.
+- 2026-12-13, first hardware result: `thd75-flash` on Linux (`/dev/ttyACM0`, 576000 baud cleartext, 256-byte
+  packets) upgraded the test radio from stock V1.02 to stock V1.03 in 127 s. Target reply: mask
+  `02 00 00 00 00 00 00 00`, accepted as the V1.03 baseline. Written: `FIRMWARE`, `DATA_0160`, both overlays. The
+  loader reported `IMAGE_DATA`, `DATA_00E0` and `FONT_DATA` as current, so V1.02 ships the same DSP image
+  (`Dp1.01.00R00`) as V1.03. Recovery image: `backups/d75/TH-D75_V103_stock_plaintext.KEX` (gitignored).
 
 ## Open
 
