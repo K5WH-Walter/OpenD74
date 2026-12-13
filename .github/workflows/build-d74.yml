@@ -1,0 +1,136 @@
+# Build the OpenD74 flash images for the Kenwood TH-D74 (V1.11) on GitHub Actions.
+#
+# Produces build/opend74_dsp.bin (segment DATA_00E0) and build/opend74_fw.bin (segment FIRMWARE).
+# Both images contain Kenwood code, and Kenwood's licence forbids redistribution, so:
+#   * the stock updater is fetched from a PRIVATE location you control (never committed here), and
+#   * the output is uploaded only as an AES-256 encrypted 7z, short retention.
+#
+# One-time setup (Settings > Secrets and variables > Actions > New repository secret):
+#   KENWOOD_ZIP_URL     URL of your own copy of TH-D74_V111E.zip (or TH-D74_V111_e.exe).
+#                       Easiest: a private repo, e.g. K5WH-Walter/d74-vendor, and use the API URL
+#                       https://api.github.com/repos/K5WH-Walter/d74-vendor/contents/TH-D74_V111E.zip
+#   KENWOOD_ZIP_TOKEN   (optional) token sent as "Authorization: Bearer" -- a fine-grained PAT with
+#                       read-only "Contents" on that private repo. Leave unset for a plain URL.
+#   ARTIFACT_PASSWORD   passphrase that encrypts the downloadable 7z.
+#
+# Run: Actions tab > "Build TH-D74 images" > Run workflow. Flash with tools/thd74flash.py (see README "Flash").
+
+name: Build TH-D74 images
+
+on:
+  workflow_dispatch:
+    inputs:
+      logo:
+        description: "Power-on logo: default (OpenD74), text, or stock (KENWOOD)"
+        type: choice
+        options: [default, text, stock]
+        default: default
+      logo_text:
+        description: "Text for the logo when logo = text (e.g. your callsign)"
+        type: string
+        default: "K5WH"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets
+        env:
+          URL: ${{ secrets.KENWOOD_ZIP_URL }}
+          PW: ${{ secrets.ARTIFACT_PASSWORD }}
+        run: |
+          [ -n "$URL" ] || { echo "::error::Set the KENWOOD_ZIP_URL secret (see the top of this workflow)"; exit 1; }
+          [ -n "$PW" ]  || { echo "::error::Set the ARTIFACT_PASSWORD secret (see the top of this workflow)"; exit 1; }
+
+      - name: Install host packages
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q build-essential curl xz-utils unzip p7zip-full \
+            libgmp-dev libmpfr-dev libmpc-dev libisl-dev zlib1g-dev gcc-arm-none-eabi
+          arm-none-eabi-gcc --version | head -1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Python venv
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -q -r requirements.txt
+
+      - name: Restore tic6x-elf toolchain
+        id: tc
+        uses: actions/cache@v4
+        with:
+          path: toolchain
+          key: tic6x-${{ runner.os }}-${{ hashFiles('scripts/build_toolchain.sh') }}
+
+      - name: Build tic6x-elf toolchain (first run only, ~30-40 min)
+        if: steps.tc.outputs.cache-hit != 'true'
+        run: |
+          sh scripts/build_toolchain.sh
+          rm -rf toolchain/src
+
+      - name: Fetch stock V1.11 updater (private)
+        env:
+          URL: ${{ secrets.KENWOOD_ZIP_URL }}
+          TOKEN: ${{ secrets.KENWOOD_ZIP_TOKEN }}
+        run: |
+          mkdir -p vendor
+          if [ -n "$TOKEN" ]; then
+            curl -fsSL -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github.raw" -o vendor/updater.bin "$URL"
+          else
+            curl -fsSL -o vendor/updater.bin "$URL"
+          fi
+          if unzip -tq vendor/updater.bin >/dev/null 2>&1; then
+            unzip -q vendor/updater.bin -d vendor
+            EXE=$(find vendor -iname 'TH-D74_V111*.exe' | head -1)
+          else
+            EXE=vendor/updater.bin
+          fi
+          [ -n "$EXE" ] && [ -f "$EXE" ] || { echo "::error::No TH-D74_V111*.exe found in the download"; exit 1; }
+          .venv/bin/python tools/thd74fw.py extract "$EXE" re/v111
+          test -f re/v111/00_FIRMWARE_00200000.bin
+          test -f re/v111/02_DATA_00E0_00e00000.bin
+
+      - name: Build images
+        env:
+          LOGO_MODE: ${{ inputs.logo }}
+          LOGO_TEXT: ${{ inputs.logo_text }}
+        run: |
+          export PATH="$PWD/toolchain/bin:$PATH"
+          case "$LOGO_MODE" in
+            text)  make LOGO="--text $LOGO_TEXT" ;;
+            stock) make LOGO= ;;
+            *)     make ;;
+          esac
+          ls -l build/opend74_dsp.bin build/opend74_fw.bin
+
+      - name: Package (encrypted)
+        env:
+          PW: ${{ secrets.ARTIFACT_PASSWORD }}
+        run: |
+          mkdir -p out
+          cp build/opend74_dsp.bin build/opend74_fw.bin out/
+          [ -f build/logo_full.png ] && cp build/logo_full.png out/ || true
+          ( cd out && sha256sum *.bin > SHA256SUMS.txt )
+          {
+            echo "OpenD74 build $(git rev-parse --short HEAD)  $(date -u +%Y-%m-%dT%H:%MZ)"
+            echo "opend74_dsp.bin -> segment DATA_00E0   (make flash-dsp PORT=...)"
+            echo "opend74_fw.bin  -> segment FIRMWARE    (make flash-arm PORT=...)"
+            echo "Flash BOTH. Programming mode: hold PTT + 1 while powering on. Power-cycle between images."
+          } > out/README.txt
+          7z a -t7z -mhe=on -p"$PW" opend74-images.7z ./out/* >/dev/null
+          rm -rf out vendor re/v111 build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opend74-images-${{ github.run_number }}
+          path: opend74-images.7z
+          retention-days: 3
