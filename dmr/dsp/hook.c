@@ -74,6 +74,10 @@ COLD void *memcpy(void *d, const void *s, unsigned n) { unsigned char *p = d; co
 #define CHAN(b) (((int32_t **)0x1182D1B8)[b])
 #define IPC_SEQ_ADDR 0x800098A0u
 #define STOCK_TXPACK 0x11818E80u
+/* Per-band "audio on" flag: the ARM writes it to shared 0x80000479 + band (class 1 cmd 8, writer 0xC00BDAA0) when
+   the squelch opens or closes; this is the DSP's own copy in L2. The discriminator channels carry noise while
+   squelched, so the variance test alone never skips a band (re/d75_dsp_notes.md). */
+#define SQ_OPEN(b) (((const volatile uint8_t *)0x11829DA5u)[b] != 0)
 #else
 #define STOCK_TXPACK 0x11815120u
 #define CHAN(b) (((int32_t **)0x118273F0)[b])
@@ -1189,6 +1193,9 @@ int16_t *dmr_process(void *ring, int16_t *src)
             float sm = 0, var;
             for (i = 0; i < 24; i++) { int16_t v = (int16_t)(p[i] >> 16); s16[b][i] = v; e += (float)v * (float)v; sm += (float)v; }
             var = (e - sm * sm * (1.0f / 24.0f)) * (1.0f / 24.0f);
+#ifdef SQ_OPEN
+            if (!SQ_OPEN(b)) var = 0;
+#endif
             if (var < IDLE_VAR) { if (idle_run[b] < 1000000) idle_run[b]++; } else idle_run[b] = 0;
         }
         e_band[b] = e;

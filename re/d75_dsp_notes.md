@@ -394,3 +394,17 @@ python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin b
   values (the hook's `s16` buffer read the same 24 samples for 10 s). Values the ARM writes to shared RAM, and
   DSP variables written rarely, read correctly.
 - `rx7_gmread.KEX` built and dry-run clean, not flashed.
+
+## Squelch flag identified (static, ARM side)
+
+- ARM 0xC00BDAA0(idx, value) writes one byte to shared 0x80000479 (idx 0), 0x8000047A (idx 1) or 0x8000047B
+  (other). 0xC00BDA88 writes 0x80000478. Only caller of 0xC00BDAA0: 0xC006B58E. The bytes go out with class 1
+  cmd 8 (sender 0xC00BDC28). This is the D74's "1/8, 0x80000478..7b" row in `research/arm_modes_ui.md`.
+- So 0x80000479 is band A and 0x8000047A band B, matching the snapshot result (band B's byte followed the
+  signal, band A's was 0 with band A off in single band).
+- DSP copy in L2: 0x11829DA4 to 0x11829DA7 (same four bytes).
+- Hook: `SQ_OPEN(b)` reads 0x11829DA5 + band. A band whose flag is 0 counts as idle and is skipped after
+  `IDLE_BLOCKS`, like a flat band. D75 only. Image `rx8` (`Dp1.01.00O08`, `$CA` 0xBE64), not flashed, so this
+  is untested on the radio.
+- Not checked: what the flag does with tone squelch, DV mode, or while the other band has priority. The D74
+  has the same open item (ROADMAP "Squelch-based idle skipping never triggers"), and the same bytes exist there.
