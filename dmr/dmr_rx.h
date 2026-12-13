@@ -98,6 +98,9 @@ typedef struct {
     dmr_voice_cb voice_cb;
     dmr_event_cb event_cb;
     void    *ctx;
+#ifdef DMR_MS_SYNC
+    int      ms;                 /* last sync was MS-sourced: burst decodes fit to that pattern */
+#endif
 } dmr_rx_t;
 
 void dmr_rx_init(dmr_rx_t *rx, dmr_voice_cb vcb, dmr_event_cb ecb, void *ctx);

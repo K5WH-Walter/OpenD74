@@ -46,6 +46,15 @@ static const signed char rZ[36] = {5,3,4,2,3,1, 2,0,1,13,0,12, 22,11,21,10,20,9,
 
 static signed char sync_sym[24];
 static float sync_symf[24];
+#ifdef DMR_MS_SYNC
+/* MS-sourced sync (simplex hotspots: MMDVMHost uses it when Duplex=0). Detected through an aux pattern slot; the
+   burst decodes then fit their levels to this pattern. No CACH on MS bursts. */
+#define MS_VOICE_SYNC  0x7F7D5DD57DFDULL     /* MS data = symbol-negated */
+static signed char ms_sym[24];
+#define SSYM(rx, k) ((rx)->ms ? ms_sym[k] : sync_sym[k])
+#else
+#define SSYM(rx, k) (sync_sym[k])
+#endif
 static uint32_t sf_counter;
 
 #define YAT(rx, tt) DMR_YAT(rx, tt)
@@ -130,7 +139,7 @@ static void decode_burst(dmr_rx_t *rx, dmr_pend_t *p)
         for (d = -DMR_FLY_SEARCH; d <= DMR_FLY_SEARCH; d++) {
             float *ys = s_ys, *ss = s_ss, gg, cc, r;
             int k;
-            for (k = 0; k < 24; k++) { ys[k] = YAT(rx, p->ts + d - (uint32_t)(23 - k) * DMR_SPS); ss[k] = sync_sym[k]; }
+            for (k = 0; k < 24; k++) { ys[k] = YAT(rx, p->ts + d - (uint32_t)(23 - k) * DMR_SPS); ss[k] = SSYM(rx, k); }
             r = ls_fit(ys, ss, 24, &gg, &cc);
             if (gg > 0 && r / (gg * gg) < best_e) { best_e = r / (gg * gg); best_d = d; g = gg; c = cc; }
         }
@@ -226,7 +235,7 @@ RX_COLD static void decode_data_burst(dmr_rx_t *rx, dmr_pend_t *p)
     for (d = -DMR_FLY_SEARCH; d <= DMR_FLY_SEARCH; d++) {
         float *ys = s_ys, *ss = s_ss, gg, cc, r;
         int k;
-        for (k = 0; k < 24; k++) { ys[k] = YAT(rx, p->ts + d - (uint32_t)(23 - k) * DMR_SPS); ss[k] = -(float)sync_sym[k]; }
+        for (k = 0; k < 24; k++) { ys[k] = YAT(rx, p->ts + d - (uint32_t)(23 - k) * DMR_SPS); ss[k] = -(float)SSYM(rx, k); }
         r = ls_fit(ys, ss, 24, &gg, &cc);
         if (gg > 0 && r / (gg * gg) < best_e) { best_e = r / (gg * gg); best_d = d; g = gg; c = cc; }
     }
@@ -295,6 +304,9 @@ RX_COLD static void cach_tact(dmr_rx_t *rx, uint32_t ts, int sign)
 RX_COLD static void on_sync(dmr_rx_t *rx, uint32_t ts, int sign, float c2)
 {
     int i;
+#ifdef DMR_MS_SYNC
+    if (!rx->ms)
+#endif
     cach_tact(rx, ts, sign);
     /* polarity check: same-sign syncs 60 ms apart (same slot; the other slot's
        syncs interleave at 30 ms, so look at the last two) are data/idle bursts */
@@ -360,6 +372,16 @@ RX_COLD void dmr_rx_restart(dmr_rx_t *rx)
     for (i = 0; i < DMR_MAXAUX; i++) rx->aux_trk[i] = 0;
 }
 
+#ifdef DMR_MS_SYNC
+RX_COLD static void on_ms_sync(void *ctx, uint32_t ts, int sign, float c2)
+{
+    dmr_rx_t *rx = ctx;
+    if (rx->dmr_off) return;
+    rx->ms = 1;
+    on_sync(rx, ts, sign, c2);
+}
+#endif
+
 RX_COLD int dmr_rx_add_sync(dmr_rx_t *rx, const signed char *sym, int len, float thr, dmr_aux_cb cb, void *ctx)
 {
     int a = rx->n_aux, k;
@@ -396,7 +418,14 @@ RX_COLD void dmr_rx_init(dmr_rx_t *rx, dmr_voice_cb vcb, dmr_event_cb ecb, void 
         unsigned d = (unsigned)((BS_VOICE_SYNC >> (46 - 2 * i)) & 3u);
         sync_sym[i] = (signed char)(d == 1 ? 3 : d == 0 ? 1 : d == 2 ? -1 : -3);
         sync_symf[i] = (float)sync_sym[i];
+#ifdef DMR_MS_SYNC
+        d = (unsigned)((MS_VOICE_SYNC >> (46 - 2 * i)) & 3u);
+        ms_sym[i] = (signed char)(d == 1 ? 3 : d == 0 ? 1 : d == 2 ? -1 : -3);
+#endif
     }
+#ifdef DMR_MS_SYNC
+    dmr_rx_add_sync(rx, ms_sym, 24, DMR_SYNC_THR, on_ms_sync, rx);
+#endif
 }
 
 #if defined(__TMS320C6X__) && defined(D75)
@@ -523,6 +552,9 @@ void dmr_rx_process(dmr_rx_t *rx, const int16_t *x, int n)
             }
             if (rx->trk && (t - rx->trk_t) > 6) {
                 rx->trk = 0;
+#ifdef DMR_MS_SYNC
+                rx->ms = 0;
+#endif
                 on_sync(rx, rx->trk_t, rx->trk_sign, rx->trk_best);
             }
         }

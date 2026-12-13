@@ -35,6 +35,9 @@ mmdvm_check: mmdvm_check.cpp
 # these two link the upstream mbelib clone (ref/mbelib_src, see README)
 dmr_test: dmr_test.c ../dmr_rx.c
 	$(CC) $(CFLAGS) -I$(MBE) -o $@ $^ $(MBE)/mbelib.c $(MBE)/ambe3600x2450.c $(MBE)/ambe3600x2400.c $(MBE)/ecc.c $(MBE)/imbe7200x4400.c $(MBE)/imbe7100x4400.c -lm
+# MS-sourced sync (simplex hotspot): 48 kHz discriminator recording in, exit 0 when voice and an LC decode
+ms_sync_check: ms_sync_check.c ../dmr_rx.c
+	$(CC) $(CFLAGS) -DDMR_MS_SYNC -o $@ $^ -lm
 ambe_file: ambe_file.c
 	$(CC) $(CFLAGS) -I$(MBE) -o $@ $^ $(MBE)/mbelib.c $(MBE)/ambe3600x2450.c $(MBE)/ambe3600x2400.c $(MBE)/ecc.c $(MBE)/imbe7200x4400.c $(MBE)/imbe7100x4400.c -lm
 clean:

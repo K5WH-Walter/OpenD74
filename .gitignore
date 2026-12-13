@@ -85,3 +85,4 @@ tools/xcode_test
 #      (debug modem patch kept as research/mmdvm_hs_dbg_183a03f.patch)
 backups/
 work/
+dmr/test/ms_sync_check
