@@ -275,3 +275,14 @@ python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin b
   zero in every mode) or outside the image window, drop POCSAG (user's first choice to drop), then a mode.
 - Not hooked yet: TX pack (speaker override, beeps), D-STAR decoder gate, TX modulators. So this image decodes
   and reports over USB status packets (`tools/dmr_pkt.py`) but plays nothing and sends nothing to the ARM.
+
+## Receive-only image on hardware (2026-12-13, flashed, 120 s, radio verified)
+
+- Boots, receive audio normal. 230 KB of our code loads and runs from the DDR window (0xC203A000+).
+- `tools/dmr_pkt.py` on `captures/d75_rx1_idle.wav`: 92 packets, 0 CRC failures. Clock 278.41 MHz, so 139.2k
+  cycles per block, same as the D74.
+- Idle load, both bands on noise, all code in DDR: mean 105.8k cycles per block (D74 with hot code in L2: 84k).
+  Front end 66.7k (D74 56k), NXDN 16.4k (14k), POCSAG 5.7k (4k), M17 sync 4.8k (3k), YSF 3.9k (2k), rest 8.3k (4k).
+  Worst blocks 137k to 184k (YSF FICH spike 82.8k, NXDN 44.6k), the same spikes the D74 list has.
+- Private stack use 6864 bytes.
+- So DDR execution costs about 26 %. The front end's inner loops are the first candidates for the 4.8 KB of L2.
