@@ -353,3 +353,16 @@ python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin b
   D75 problem.
 - gmread snapshots of the channel buffers do not match what the hook sees at feeder time (the buffers are
   reused later in the block). Use the tap, not snapshots, to look at channel contents.
+
+## DMR voice decoded on the D75 (image `rx6`)
+
+- `rx6` = `rx4` plus `-DDMR_MS_SYNC` (MS-sourced sync through an aux pattern slot, `dmr/dmr_rx.c`). Version
+  `Dp1.01.00O06`, `$CA` 0xD80E. Host check: `dmr/test/ms_sync_check` on the tap recording gives 56 voice syncs,
+  948 frames, LC ok 16 (without the flag: 9 frames).
+- On the radio, single band B, FM, simplex pi-star hotspot, TG 91: decoded voice on the speaker (user: "it's
+  working"). In 20 s: voice syncs 56 to 100, voice bursts 335 to 594, vocoder frames in 1683, prepared 1677,
+  underruns 11, silent 5, LC decoded (group TG 91).
+- Speaker override through the TX-pack hook works: gain 0.35 to 0.37 from AF rms 1300 over detect rms 3660.
+- Load during the call with one band on: mean 77k to 90k cycles per block, worst block 127k to 163k (budget
+  139.2k). Vocoder decode stage max 61k, band B receive max 101k. Open: the worst blocks exceed the budget, and
+  dual-band reception during a call will be heavier.
