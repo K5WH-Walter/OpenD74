@@ -194,3 +194,16 @@ Not mapped yet: `REGION`, the glyph tables, `DISP_GATE`, `LAYOUT_*`, `DISP_MODE`
 2. Patch points for the inlined D-STAR decoder and the two modulators.
 3. Which frame channels carry the discriminators. D75 service manual for the RX signal path.
 4. ARM patch sites.
+
+## First DSP patch on hardware: USB test tone (2026-12-13)
+
+- Image: stock V1.03 + gmread ARM + `dsp_patches/usbtone` at 0x1183F000 (both feeder CALLPs 0x11808CC0 and
+  0x11813CDC redirected), DSP version `Dp1.01.00T01`, `$CA` 0x7D8A. Built with `tools/thd75kex.py`, flashed with
+  `tools/thd75flash.py`, 105 s, radio verified the segment.
+- The loader accepted the changed DSP version string and wrote DATA_00E0. Radio boots and runs normally.
+- USB audio (48 kHz mono): constant +-8000 square, 12 samples per half cycle (2 kHz). Stock was all zeros while
+  idle. So 0x11820A20 is the USB feeder and it runs in idle receive, 24 samples per call.
+- Read back through the ARM: stub code at 0x1183F000 and tone table at 0x1183F100 intact, shared RAM 0x8001FFF0
+  holds `Dp1.01.00T01`.
+- Confirms on the D75: no DSP checksum beyond `$CA`, L2 top 0x1183F000+ is usable for code and data, CALLP
+  re-encoding by `tools/dsp_patch.py` is correct for this build.
