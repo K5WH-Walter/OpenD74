@@ -77,11 +77,33 @@ frame struct are the band A and band B discriminators.
 - A patched `DATA_00E0` must change the 12 version bytes at file 0x5FFF0 (`$VS=0x5FFF0`, `$VL=12`), or the D75
   loader skips the segment. `$CA` (sum of 16-bit LE words, stock 0xE7A7) must be recomputed.
 
+## First test image (built, not flashed)
+
+`dsp_patches/usbtone` with the D75 feeder address (`usbtone_d75.ld`), placed at 0x1183F000:
+
+```sh
+T=toolchain/bin/tic6x-elf-
+${T}as -mlittle-endian -march=c674x dsp_patches/usbtone/usbtone.S -o build/usbtone_d75.o
+${T}ld -EL -T dsp_patches/usbtone/usbtone_d75.ld -o build/usbtone_d75.elf build/usbtone_d75.o
+python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin build/usbtone_d75.elf \
+    build/d75_dsp_usbtone.bin --callp 11808cc0=usbtone_entry --callp 11813cdc=usbtone_entry \
+    --bytes 5fff0=4470312e30312e3030543031:4470312e30312e3030523030      # Dp1.01.00R00 -> Dp1.01.00T01
+```
+
+Result: 67 bytes differ from stock, `$CA` 0x7D8A. Expected effect, as on the D74: USB audio becomes a 2 kHz square
+wave, speaker and RF unaffected. It tests the feeder identification and the L2 top region in one flash. Getting it
+onto a radio still needs a KEX with the new `$CA` and `$VA`, and a flasher that accepts it (see Flashing).
+
 ## Memory
 
 - L2: OpenD74's 0x11834000 to 0x1183FFFF is in use on the D75. References are dense up to 0x1183625C and again from
   0x1183A0A0. The 15.9 KB between has one reference (data word pointing at 0x11839260, probably a stack base).
   Whether any of it is free needs a live read from the radio. OpenD74 uses about 47 KB of L2 on the D74.
+- L2 top: the last non-zero image byte is at 0x1183EC93 and the highest referenced address is 0x1183EC70
+  (B14 + 0x150). On the D74 the same figures were B14 + 0x14B, and everything above that (0x11834000 up) proved
+  free on hardware. By analogy 0x1183ED00 to 0x1183FFFF (4.8 KB) is probably free on the D75 (M, not tested). It is
+  `CALLP`-reachable from all L2 code, which DDR is not (`CALLP` reaches about 4 MB). So a port would keep the entry
+  stub and trampolines here and put everything else in DDR.
 - DDR: the image is zero from 0xC2000000 to 0xC2030000 and from 0xC203A000 to 0xC20A0000. The DSP references
   0xC2030000 to 0xC2039FD0, plus 0xC29FFFFF, 0xC2A00020 and 0xC2A00040 (purpose unknown). Free space not proven.
 - Stock CPU load per block is unknown.
@@ -95,8 +117,38 @@ frame struct are the band A and band B discriminators.
     equal V1.08's handler except literal offsets and `BL` displacements (H).
   - Entries 151 / 152, tone on / off: D75 slots 0xC0140480 / 0xC0140484, values 0xC00D3839 / 0xC00D384B. Same
     +0x58 / +0x6A spacing from entry 92 as on the D74 (H).
-- 35% of 16-byte windows match D74 V1.08. Other patch sites not mapped yet. The repo's ARM addresses are D74 V1.11, and
-  no V1.11 image is available here, so mapping goes from the `re/` notes to the D75 directly.
+- DSP message struct: the handler's RAM literal is 0xC23E4558 on the D75 (V1.08 0xC2314730, V1.11 0xC235CB10).
+  If the layout is unchanged, `DSP_MSG_HDR` is 0xC23E457C, `DSP_MSG_DATA` 0xC23E4580, `TASK_STATE` 0xC23E456D (M).
+- `tools/thumb_match.py` pairs Thumb functions by masked instruction stream, then follows `BL` targets and literals
+  of matched pairs: 5201 of 7603 V1.08 functions and 772 data addresses have a D75 counterpart (96 conflicting
+  votes, so check anything that matters). Function tables come from `DumpFuncs.java` on the two ARM projects.
+- V1.11 to V1.08 is the weak link, because no V1.11 image is available here. Where it could be checked the shift is
+  constant over a region: V1.08 = V1.11 + 0x6C for 0xC0027A50 to 0xC0038264 (10 of 12 `callerid.c` addresses land
+  on V1.08 function starts, and the pop-up flag pair was confirmed by byte pattern). Elsewhere it differs:
+  V1.11 - 0x134 near 0xC005EBA2, V1.11 - 0x308 at 0xC00C2CC9. Other regions need their own anchor.
+
+### `callerid.c` addresses
+
+| Name | V1.11 | V1.08 | D75 V1.03 | Conf. |
+|---|---|---|---|---|
+| `ORIG_HANDLER` | 0xC00C2CC9 | 0xC00C29C1 | 0xC00D37E1 | H |
+| handler table slot 92 | 0xC011A058 | 0xC0119D58 | 0xC0140394 | H |
+| `DSP_MSG_HDR` (struct + 0x24) | 0xC235CB34 | 0xC2314754 | 0xC23E457C | M |
+| `POPUP_FLAG_GET` / `_SET` | 0xC0033CE9 / EF | 0xC0033D55 / 5B | 0xC0037F1D / 23 | H |
+| pop-up flag variable | | 0xC2315F41 | 0xC23E5EAE | H |
+| `SCREEN_A` / `_B` | 0xC002FDCF / DE7 | 0xC002FE3B / E53 | 0xC0033C03 / C1B | M |
+| `SCREEN_C` / `_D` | 0xC002FA29 / A35 | 0xC002FA95 / AA1 | 0xC0033821 / 82D | M |
+| `DISP_REFRESH` | 0xC0037D4D | 0xC0037DB9 | 0xC003C181 | M |
+| `WIDGET_INIT` | 0xC00304ED | 0xC0030559 | 0xC0034321 | M |
+| "Tuned" erase | 0xC0034678 | 0xC00346E4 | 0xC00388C8 | M |
+| `stock_version` getter | 0xC0027A50 | 0xC0027ABC | 0xC002AB10 | M |
+| `WIDGET_POST` | 0xC0038265 | 0xC00382D1 | not matched: body differs, near 0xC003C694 to 0xC003C6A8 | open |
+| `LAMP_REQUEST` | 0xC003975D | 0xC00397C9 | not matched: body differs, near 0xC003DB72 to 0xC003DB9A | open |
+
+Function values include the Thumb bit. M rows rest on the +0x6C assumption plus the matcher. `SCREEN_A` and the
+"Tuned" erase are not Ghidra function starts in V1.08 and were placed by equal shifts of both neighbours.
+Not mapped yet: `REGION`, the glyph tables, `DISP_GATE`, `LAYOUT_*`, `DISP_MODE`, `DISP_SEL`, and everything used by
+`ui.c`, `menu.c`, `trim.c`, `walk.c`, `sdlook.c`, `version.c`, `logo.c`.
 
 ## Flashing
 

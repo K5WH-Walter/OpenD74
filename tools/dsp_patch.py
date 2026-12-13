@@ -9,6 +9,8 @@
   Refuses to overwrite non-zero stock bytes (patches must go into free space).
 - --callp SITE=TARGET re-encodes an existing CALLP at SITE (must decode as
   CALLP) so it calls TARGET (symbol name from the ELF, or hex address).
+- --bytes FILEOFF=HEX:EXPECTHEX replaces bytes at a file offset, checking the old bytes (same length; e.g. the
+  TH-D75 version field at 0x5fff0, which must change or the D75 loader skips the segment).
 - Verifies the result with tic6x objdump and prints the patched instructions.
 """
 import os
@@ -77,6 +79,15 @@ def main():
             struct.pack_into('<I', img, fo, nw)
             sites.append(site)
             print(f'callp @ {site:#010x}: {w:#010x} -> {nw:#010x} (-> {tgt:#x})')
+        elif a == '--bytes':
+            off_s, val = args[i + 1].split('=')
+            new, old = (bytes.fromhex(x) for x in val.split(':'))
+            fo = int(off_s, 16)
+            if len(new) != len(old) or bytes(img[fo:fo + len(old)]) != old:
+                raise SystemExit(f'--bytes {off_s}: expected {old.hex()}, found {bytes(img[fo:fo + len(old)]).hex()}')
+            img[fo:fo + len(new)] = new
+            print(f'bytes @ file {fo:#07x}: {old!r} -> {new!r}')
+    print(f'$CA (sum16le) = {sum(struct.unpack("<%dH" % (len(img) // 2), img)) & 0xFFFF:#06x}')
     open(outp, 'wb').write(img)
     # verify by disassembly of each patched fetch packet
     for site in sites:
