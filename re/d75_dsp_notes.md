@@ -244,3 +244,13 @@ python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin b
     build/d75_dsp_chanscan.bin --callp 11808cc0=chanscan_entry --callp 11813cdc=chanscan_entry \
     --bytes 5fff0=4470312e30312e3030543032:4470312e30312e3030523030
 ```
+
+## Channel scan result (2026-12-13, flashed, 103 s, radio verified)
+
+- First compiled C on the D75 DSP. Radio boots and runs normally.
+- Idle: ch0 and ch1 carry wideband noise (RMS about 3000 after `>> 16`, peaks +-9800, DC about -3000).
+  ch2 to ch9 are zero (ch6 shows +-9 during receive).
+- FM carrier on band A's frequency: ch0 quiets to RMS 211, ch1 unchanged. Carrier on band B: ch1 quiets to
+  RMS 212, ch0 unchanged. So ch0 = band A discriminator, ch1 = band B discriminator, same as the D74, and the
+  D74 scaling `p[i] >> 16` fits.
+- Recordings: `captures/d75_chanscan_idle.wav`, `captures/d75_chanscan_ab.wav`.
