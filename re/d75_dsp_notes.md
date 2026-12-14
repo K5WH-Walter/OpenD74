@@ -628,3 +628,4 @@ cycles per block:
 - Open: the worst blocks in w5 still show front end ~46k (mean 27k) together with YSF ~40k, so the busy flag did
   not separate those two as intended. The front end's extra ~20k may not be the aux callback. The gain in w5 came
   from somewhere (the DCH block is now 95k total), but the mechanism is not confirmed.
+- User on w5: "sounding fine", perhaps a crackle every few seconds, hard to tell from speaker buzz.
