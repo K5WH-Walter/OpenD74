@@ -194,3 +194,10 @@ Open:
   radio's receive and transmit latency, so it is unverified on the D75. Needs a base-station downlink to check.
 - The walk listens on the band that transmits. In dual-band display band A is stock only, so a Duplex key-up on
   band A there can only end in the deny beep. Band B, or band A in single-band display, decodes DMR.
+
+Image `w1` on hardware (ARM 0xF1E3, DSP 0x7F7C), simplex hotspot, user report "all passes":
+
+- 997 Simplex: parrot call and key beeps unchanged.
+- 997 Duplex: one held PTT gives six short key-ups about a second apart, then the deny beep, then no transmit
+  while PTT stays held. Release and press again restarts the sequence.
+- Not covered: the answered path (permit beep, phased re-key). Needs a base-station downlink.
