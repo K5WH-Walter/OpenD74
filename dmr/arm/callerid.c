@@ -12,6 +12,7 @@
  * cmd 0x5A (DMR) payload: src[3] dst[3] (big-endian), flco, band, fid, dt, phase, 0
  * cmd 0x5B (YSF) payload: source callsign[10] (space padded), band, DG-ID
  * cmd 0x5D (NXDN) payload: src[2] dst[2] (big-endian), group, band, RAN, kind
+ * cmd 0x59 (P25) payload: src[3] dst[3] (big-endian), LCF, band, NAC[2]
  * cmd 0x5F (M17) payload: src[6] dst[6] (base-40 callsigns, big-endian), band, type[2], kind
  * cmd 0x5E (POCSAG page chunk, 16 B) see dmr/dsp/hook.c pg_send
  * cmd 0x5C (call ended) payload: band; erases our pop-up the way stock erases
@@ -110,14 +111,14 @@ typedef const uint8_t *(*region_t)(uint32_t);
 #ifdef D75
 /* Per-band receive mode for the DSP (rxmode_read() in dmr/dsp/hook.c), the D74 rule from ui.c without the UR
  * field: DV/DR channel -> D-STAR only; memory name starting DMR / YSF / NXDN / M17 -> that mode only; else FM +
- * pager. Runs on every DSP message; the DSP sends an idle tick (cmd 0x61) so it also runs between calls.
+ * pager. Runs on every DSP message; the DSP sends an idle tick (cmd 0x6F) so it also runs between calls.
  * Addresses confirmed on the radio (re/d75_arm_notes.md). Writing "RXOF" to RXEN (tools/thd75mem.py poke
  * 80001F78 52584f46) stops the publishing until the next power-on, so RXCFG can be set by hand for tests. */
 #define RXCFG         ((volatile uint32_t *)0x80001FC0u)
 #define RXCFG_MAGIC   0x444D5852u       /* "RXMD" */
 #define RXEN          (*(volatile uint32_t *)0x80001F78u)
 #define RXOFF_MAGIC   0x464F5852u       /* "RXOF" */
-enum { RXM_DMR = 1, RXM_YSF, RXM_NXDN, RXM_M17, RXM_DSTAR, RXM_FM };
+enum { RXM_DMR = 1, RXM_YSF, RXM_NXDN, RXM_M17, RXM_DSTAR, RXM_FM, RXM_P25 };
 #define BAND_CLASS(b) (*(volatile uint8_t *)(0xC23E4D9Cu + (b) * 0x14u + 2u))    /* 0 FM, 3 DV (live read) */
 #define VM_STATE(b)   (*(volatile uint8_t *)(0xC23E2043u + (b) * 0x10u))         /* 0 VFO, 1 memory (live read) */
 #define MEM_CH(b)     (*(volatile uint16_t *)(0xC23E4D30u + (b) * 2u))           /* memory channel (live read) */
@@ -140,6 +141,7 @@ static uint32_t rx_mode(uint32_t band)
             if (name_has(n, "YSF")) return RXM_YSF;
             if (name_has(n, "NXDN")) return RXM_NXDN;
             if (name_has(n, "M17")) return RXM_M17;
+            if (name_has(n, "P25")) return RXM_P25;
         }
     }
     return RXM_FM;
@@ -164,7 +166,7 @@ static void publish_rxcfg(void)
 #define SET_RD   ((int (*)(uint32_t, uint32_t, void *))0xc0011611u)
 #define SET_WR   ((int (*)(uint32_t, uint32_t, const void *))0xc00116c7u)
 #define TXCFG    ((volatile uint32_t *)0x80001F80u)
-#define TXCAL    ((volatile uint32_t *)0x80001FA0u)
+#define TXCAL    ((volatile uint32_t *)0x80001FB0u)
 typedef struct { uint8_t sel, nsel; int16_t learned; } trim_set_t;
 static void trim_read(trim_set_t *t)
 {
@@ -429,10 +431,14 @@ void ui_end(void);
 void ui_nxdn(const volatile uint8_t *d);
 void ui_page(const volatile uint8_t *d);
 void ui_m17(const volatile uint8_t *d);
+void ui_p25(const volatile uint8_t *d);
 #endif
 
 void walk_msg(const volatile uint8_t *d);       /* walk.c */
 void walk_publish(void);
+
+void mmdvm_dsp_req(const volatile uint8_t *d);
+void mmdvm_tx_frame(const volatile uint8_t *d);
 
 uint64_t dmr_dsp_handler(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
 {
@@ -441,8 +447,10 @@ uint64_t dmr_dsp_handler(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
     if (RXEN != RXOFF_MAGIC) { publish_rxcfg(); publish_txcfg(); }
     setw_poll();
 #endif
-#ifndef D75                                /* repeater walk (TX side) is not ported */
-    if ((h & 0xFu) == 0 && ((h >> 8) & 0xFFu) == 0x60u) walk_msg(DSP_MSG_DATA);   /* walk the repeater */
+#ifndef D75                                /* MMDVM terminal and repeater walk (TX side) are not ported */
+    if ((h & 0xFu) == 0 && ((h >> 8) & 0xFFu) == 0x61u) mmdvm_dsp_req(DSP_MSG_DATA);   /* MMDVM terminal: refill */
+    else if ((h & 0xFu) == 0 && ((h >> 8) & 0xFFu) == 0x62u) mmdvm_tx_frame(DSP_MSG_DATA);   /* MMDVM terminal: mic */
+    else if ((h & 0xFu) == 0 && ((h >> 8) & 0xFFu) == 0x60u) walk_msg(DSP_MSG_DATA);   /* walk the repeater */
     else walk_publish();
 #endif
 #if CALLERID_DEBUG
@@ -468,6 +476,8 @@ uint64_t dmr_dsp_handler(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
         ui_page(DSP_MSG_DATA);
     else if ((h & 0xFu) == 0 && ((h >> 8) & 0xFFu) == 0x5Fu)
         ui_m17(DSP_MSG_DATA);
+    else if ((h & 0xFu) == 0 && ((h >> 8) & 0xFFu) == 0x59u)
+        ui_p25(DSP_MSG_DATA);
 #else
     if ((h & 0xFu) == 0 && ((h >> 8) & 0xFFu) == 0x5Au)
         show_dmr(DSP_MSG_DATA);

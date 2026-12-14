@@ -97,3 +97,22 @@ branch and literal offsets.
 - `dmrset ID 640 simplex` from the PC: settings read back at 0x10EC / 0x10F0, and the hook then
   published TXCFG with the ID. So the settings write accessor works from the DSP-message task.
 - User: with UR = `PC9990` on band A in DV, the parrot call worked with nothing set from the PC.
+
+## upstream `research/d75_arm.md` against what was measured here
+
+Upstream resolved 243 of 245 ARM addresses statically (their resolver is not in the repo, the document has a
+sample table). It agrees with everything used so far: handler table entry 0xC0140394, message buffer
+0xC23E4558, widget and refresh calls, glyph tables, display variables, channel record 0xC23E3700, band class
+0xC23E4D9C, settings accessors. It also lists what the menu port needs: item table 0xC014C1A8 (221 items),
+bounds at 0xC014BDA8 / AE and 0xC014C176, editor descriptors, layout tables 0xC016CCEC / 0xC016CD2C with the
+empty slots, redraw entries 0xC0032A30.., beep handlers 0xC00D3838 / 4A (table entries 0xC0140480 / 84),
+version getter 0xC00751C8, CAT table 0xC002E1E8.
+
+Settled or different:
+- TX frequency hook: upstream names the BL at 0xC00D6538 (to 0xC006DD9C). That call is conditional (taken only
+  when 0xC009E616() returns 0xFFFF). The unconditional call that takes (hz, band) is the BL at 0xC00D6540 to
+  0xC006DDA4, and hooking that one moved the carrier by 640 Hz on air.
+- Memory names: 0xC0C10000 + ch*16, confirmed by live read (their open item).
+- Settings 0x10E4 to 0x10FF: read 0xFF, and writes at 0x10EC / 0x10F0 through 0xC00116C6 are kept (their open
+  item).
+- Backlight request: 3 arguments on the D75 (0xC003DB72).

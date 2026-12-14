@@ -65,7 +65,7 @@ class Mem:
         raise IOError('settings write not taken (ARM image without setw_poll?)')
 
 
-RXM = ['auto', 'dmr', 'ysf', 'nxdn', 'm17', 'dstar', 'fm']     # dmr/dsp/hook.c RXM_*
+RXM = ['auto', 'dmr', 'ysf', 'nxdn', 'm17', 'dstar', 'fm', 'p25']     # dmr/dsp/hook.c RXM_*
 
 
 def main():

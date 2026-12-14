@@ -70,6 +70,12 @@ dmr/test/c2_ref
 dmr/test/c2s_test
 dmr/test/c2s_test_dsp
 dmr/test/c2host.stamp
+dmr/test/p25_test
+dmr/test/imbe_test
+dmr/test/imbe_enc_test
+dmr/test/p25_tx_test
+dmr/test/hook_sim_asan
+dmr/test/*.dSYM/
 dmr/test/c2host/
 dmr/test/c2dsp/
 # ---- DSP build intermediates (header dependency files, partial-link object dirs)
@@ -86,3 +92,7 @@ tools/xcode_test
 backups/
 work/
 dmr/test/ms_sync_check
+
+# Kenwood TH-D75 updater and extracted images (never commit vendor firmware)
+/TH-D75_*.zip
+re/d75/

@@ -532,3 +532,37 @@ python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin b
 - A stock D-STAR key-up with the trim hook installed and no TXCFG still decodes on the 9700.
 - Still PC-set and lost at power-off: TXCFG (target, ID) and TXCAL (trim). The permanent versions are the UR
   field parser and the menu items in `ui.c`, `menu.c` and `trim.c`.
+
+## Merge of upstream/main (2026-12-13: P25, dual D-STAR, MMDVM terminal mode, stacks above the image window)
+
+- The merged tree builds D74 images byte-identical to pristine upstream/main (checked in a scratch worktree).
+- D75 link (`link_d75.ld`):
+  - `HIFREE` / `HIBSS` at 0xC20B8000 / 0xC20B0000 as upstream. On the D75 0xC20A0000 to 0xC20C7FFF reads as
+    0xAA with scattered single-bit differences after hours of use (power-up pattern, never written).
+  - `LOWFREE` 0xC2020000 to 0xC202FFFF for hook.c's 56 KB of state: zero in the file and in every watch pass.
+  - With that P25 fits: `__ddr_end` 0xC20945B8 of 0xC209FFE0.
+- Upstream's MMDVM terminal mode is compiled out of the D75 build (the D75 has Reflector Terminal Mode in stock,
+  and upstream's calls D74 routines). Its dual D-STAR hook is not installed on the D75 either.
+- The D75 idle tick moved from cmd 0x61 to 0x6F (upstream now uses 0x61 / 0x62). TXCAL moved to 0x80001FB0
+  (0x80001FA0 is upstream's DBGCTL). The D75's SETW (0x80001F40) and RXEN (0x80001F78) sit in the area the D74's
+  terminal ring uses, which is unused on the D75.
+- Sync slots: `DMR_MAXAUX` is 4 with `DMR_MS_SYNC` (MS, YSF, M17, P25), and the MS pattern is switched with
+  the band's DMR mode like the others.
+- T+24 mode 3 (new on the D75, runs the DV generator like mode 2) now counts as DV in `d75_tx_post`.
+
+### upstream `research/d75_dsp.md` against what was measured here
+
+Agrees: feeder sites and target, frame struct, TX-pack branch sites, TX object and its buffers, mixer state
+0x118335A8, gain 0x11833718, DV generator object 0x118348AC with ring index / ring / release flag at
+0x118351C4 / 0x118351C6 / 0x11835206, mailbox addresses.
+
+Differs or is now settled:
+- "DDR unused 0xC2000000 to 0xC202FFFF": not so. 0xC2000000 to 0xC201FFFF holds static non-zero data at run
+  time although the file is zero there (probably the codec, loaded from elsewhere). Only 0xC2020000 to
+  0xC202FFFF stayed zero.
+- Free L2 tail 0x1183ED00 to 0x1183FFFF: confirmed usable (code has run there for hours).
+- Stock sequence byte: 0x800098A0 (their candidate was "near 0x800098A4"). The inlined send is reimplemented
+  in `mb_send` and works.
+- 0xC20A0000 and up: canary check done, see above.
+- New from their notes and not used yet: the D-STAR decoder branch `[b0] b` at 0x1180D3AC to 0x118099A0 with
+  band A state 0x1182E8F8, and the TX branch sites 0x118140CC / 0x118140D0.

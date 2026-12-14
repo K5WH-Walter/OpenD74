@@ -1,7 +1,9 @@
 /* UR-field mode selector, shared by ui.c (D74) and callerid.c (D75). Needs UR_CALL(band) defined by the includer. */
 /* ---- UR-field mode selector ---- */
 typedef struct { int kind, flco, slot; uint32_t dst, dst2; } urmode_t;   /* kind 0 D-STAR, 1 DMR, 2 YSF, 3 NXDN (slot = RAN),
-                                                                         4 M17 (dst/dst2 = destination text, 5 chars) */
+                                                                         4 M17 (dst/dst2 = destination text, 5 chars),
+                                                                         5 P25 (dst = talkgroup, or unit ID with flco 1;
+                                                                           src = DMR ID) */
 
 static void parse_ur(uint32_t band, urmode_t *m)
 {
@@ -20,6 +22,19 @@ static void parse_ur(uint32_t band, urmode_t *m)
             if (i - 3 < 4) m->dst |= c << (8 * (i - 3)); else m->dst2 |= c << (8 * (i - 7));
         }
         m->kind = 4;
+        return;
+    }
+    if (n >= 2 && u[0] == 'U') {
+        /* P25 unit-to-unit call: "U" + 1..7 digits (a DMR ID); "U" + anything else stays D-STAR */
+        for (i = 1; i < n && u[i] >= '0' && u[i] <= '9'; i++, nd++) v = v * 10u + (uint32_t)(u[i] - '0');
+        if (i == n && v - 1u < 16777215u) { m->kind = 5; m->flco = 1; m->dst = v; }
+        return;
+    }
+    if (n > 3 && u[0] == 'P' && u[1] == '2' && u[2] == '5') {
+        /* P25: "P2510" = talkgroup 10 (the hotspot gateway's parrot), up to "P2565535". Takes "P25..." from the DMR
+           private-call form below (DMR IDs 25xxxxx: write a shorter form or use another target) */
+        for (i = 3; i < n && u[i] >= '0' && u[i] <= '9'; i++, nd++) v = v * 10u + (uint32_t)(u[i] - '0');
+        if (i == n && nd && v <= 65535u) { m->kind = 5; m->dst = v; }
         return;
     }
     if (n >= 3 && u[0] == 'Y' && u[1] == 'S' && u[2] == 'F') {

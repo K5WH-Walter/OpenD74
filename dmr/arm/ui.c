@@ -119,10 +119,16 @@ uint32_t dmr_my_id(void);                       /* menu.c: Configuration > Syste
 uint32_t nxdn_my_id(void);                      /* menu.c: Configuration > System > NXDN ID, 0 = not set */
 
 static uint32_t txcfg_seq;
+uint32_t p25_tx_nac(void);                      /* menu.c: menu 998 P25 NAC (fixed, or learned / 0x293) */
+void p25_nac_heard(uint32_t nac);               /* menu.c: Auto learns the NAC of received P25 calls */
+static uint32_t p25_nac_rx, p25_nac_band;      /* last received P25 NAC + 1 (0 = none) and its band; stored from the
+                                                   UI task, only for a band set up to transmit P25 (see ur_update) */
 uint32_t dmr_simplex(void);                                             /* trim.c */
+extern uint8_t mmdvm_term;                                              /* mmdvm.c: terminal mode in effect */
 static void publish_txcfg(const urmode_t *m)
 {
     uint32_t mode = m->kind == 3 ? 3u | (uint32_t)m->flco << 8 | (uint32_t)m->slot << 24        /* NXDN: RAN */
+                  : m->kind == 5 ? 5u | p25_tx_nac() << 8 | (uint32_t)m->flco << 20 | 1u << 21  /* P25: NAC, unit call */
                                  : (uint32_t)m->kind | (uint32_t)m->flco << 8 | (uint32_t)m->slot << 16 | 1u << 24;   /* CC 1 */
     uint32_t c[3];
     const volatile uint8_t *my = MY_CALL(MY_SEL < 6 ? MY_SEL : 0);
@@ -146,11 +152,11 @@ static void publish_txcfg(const urmode_t *m)
 /* ---- per-channel receive modes (layout = rxmode_read() in dmr/dsp/hook.c) ----
  * Each band monitors only what its channel is for:
  *   DV/DR channel (band A): the UR field: DMR / YSF / NXDN / M17 target -> that mode only, else D-STAR only;
- *   any other channel: a memory name starting "DMR", "YSF", "NXDN" or "M17" -> that mode only,
+ *   any other channel: a memory name starting "DMR", "YSF", "NXDN", "M17" or "P25" -> that mode only,
  *                      else FM + POCSAG (VFO, unnamed, other names). */
 #define RXCFG         ((volatile uint32_t *)0x80001FC0u)
 #define RXCFG_MAGIC   0x444D5852u       /* "RXMD" */
-enum { RXM_DMR = 1, RXM_YSF, RXM_NXDN, RXM_M17, RXM_DSTAR, RXM_FM };
+enum { RXM_DMR = 1, RXM_YSF, RXM_NXDN, RXM_M17, RXM_DSTAR, RXM_FM, RXM_P25 };
 #define VM_STATE(b)   (*(volatile uint8_t *)(0xC235AB73u + (b) * 0x10u))      /* CAT VM: 0 VFO, 1 memory (H) */
 #define MEM_CH(b)     (*(volatile uint16_t *)(0xC235D30Cu + (b) * 2u))       /* CAT MR channel (H) */
 #define MEM_COUNT     0x471u
@@ -168,7 +174,7 @@ static uint32_t rx_mode(uint32_t band)
     if (cls == 2 || cls == 3) {
         urmode_t m;
         parse_ur(band, &m);
-        return m.kind >= 1 && m.kind <= 4 ? (uint32_t)m.kind : RXM_DSTAR;
+        return m.kind >= 1 && m.kind <= 4 ? (uint32_t)m.kind : m.kind == 5 ? RXM_P25 : RXM_DSTAR;
     }
     if (VM_STATE(band) == 1) {
         uint32_t i = MEM_CH(band);
@@ -178,6 +184,7 @@ static uint32_t rx_mode(uint32_t band)
             if (name_has(n, "YSF")) return RXM_YSF;
             if (name_has(n, "NXDN")) return RXM_NXDN;
             if (name_has(n, "M17")) return RXM_M17;
+            if (name_has(n, "P25")) return RXM_P25;
         }
     }
     return RXM_FM;
@@ -236,9 +243,15 @@ static void post_ur(int sel, const urmode_t *m)
             p = put_s(p, "M17-"); *p++ = d[0]; *p++ = d[1]; *p++ = d[2]; *p++ = ' '; *p++ = d[3];
         } else p = put_s(p, d);
         *p = 0;
+    } else if (m->kind == 5) {
+        p = put_s(p, m->flco ? "P25 U" : "P25 TG"); p = put_dec(p, m->dst);
+        *p = 0;
     } else if (m->kind == 2) {
         p = put_s(p, "YSF ");
         if (m->dst) { p = put_s(p, "DG"); p = put_dec(p, m->dst); } else p = put_s(p, "ALL");
+        *p = 0;
+    } else if (m->kind == 0 && mmdvm_term && (BAND_CLASS(sel) == 2 || BAND_CLASS(sel) == 3)) {
+        p = put_s(p, "MMDVM TERMINAL");      /* menu 997: this band's key-ups go to the MMDVM host, transmitter off */
         *p = 0;
     } else return;
     o = ur_txt[ur_buf ^= 1];
@@ -264,6 +277,15 @@ static void ur_update(uint16_t bits)
     urmode_t m;
     int sel = DISP_SEL & 1;
     parse_ur((uint32_t)sel, &m);
+    if (p25_nac_rx) {
+        /* menu 998 Auto learns only from a band in DV/DR mode whose UR is a P25 TX target (the hotspot or repeater
+           we talk to), not from P25 heard on an FM memory "P25..." (another system, other NAC) */
+        urmode_t pm;
+        uint8_t cls = BAND_CLASS(p25_nac_band);
+        parse_ur(p25_nac_band, &pm);
+        if ((cls == 2 || cls == 3) && pm.kind == 5) p25_nac_heard(p25_nac_rx - 1u);
+        p25_nac_rx = 0;
+    }
     publish_txcfg(&m);
     publish_rxcfg();
     trim_poll();
@@ -333,11 +355,11 @@ static void lh_end(void)
     if (secs < 0) secs += 86400;
     *p++ = '2'; *p++ = '0'; p = put_2(p, lh.t0[0]); *p++ = '-'; p = put_2(p, lh.t0[1]); *p++ = '-'; p = put_2(p, lh.t0[2]);
     *p++ = ' '; p = put_2(p, lh.t0[3]); *p++ = ':'; p = put_2(p, lh.t0[4]); *p++ = ':'; p = put_2(p, lh.t0[5]); *p++ = ',';
-    p = put_s(p, lh.ysf == 1 ? "YSF," : lh.ysf == 2 ? "NXDN," : lh.ysf == 3 ? "M17," : "DMR,");
+    p = put_s(p, lh.ysf == 1 ? "YSF," : lh.ysf == 2 ? "NXDN," : lh.ysf == 3 ? "M17," : lh.ysf == 4 ? "P25," : "DMR,");
     p = put_dec(p, lh.freq / 1000000u); *p++ = '.';
     { uint32_t f = lh.freq % 1000000u; int k; for (k = 100000; k; k /= 10) *p++ = (char)('0' + f / (uint32_t)k % 10); }
     *p++ = ',';
-    if (!lh.ysf) { p = put_dec(p, lh.src); sd_dmr_lookup(lh.src, &call, &name); }
+    if (!lh.ysf || lh.ysf == 4) { p = put_dec(p, lh.src); sd_dmr_lookup(lh.src, &call, &name); }   /* P25 IDs: DMR IDs */
     else if (lh.ysf == 2) p = put_dec(p, lh.src);
     *p++ = ',';
     p = put_txt(p, e, (lh.ysf == 1 || lh.ysf == 3) ? lh.call : (call ? call : "")); *p++ = ',';
@@ -354,11 +376,12 @@ static void lh_end(void)
 
 /* current DMR call (for the SD lookup answer, which arrives later from the Fs task) */
 static uint32_t dmr_src, dmr_dst;
-static int dmr_pc;
+static int dmr_pc, dmr_p25;                     /* dmr_p25: the current call is P25 (same IDs, "P25 " prefix) */
 static void dmr_body(const char *call, const char *name)
 {
     char *p = call_body, *e = call_body + sizeof call_body - 1;
     const char *q;
+    if (dmr_p25) p = put_s(p, "P25 ");
     if (call && call[0]) {
         for (q = call; *q && p < e; ) *p++ = *q++;
         if (name && name[0] && p < e) { *p++ = ' '; for (q = name; *q && p < e; ) *p++ = *q++; }
@@ -377,10 +400,29 @@ void ui_dmr(const volatile uint8_t *d)
     call_tag = 0;
     dmr_src = ((uint32_t)d[0] << 16) | ((uint32_t)d[1] << 8) | d[2];
     dmr_dst = ((uint32_t)d[3] << 16) | ((uint32_t)d[4] << 8) | d[5];
-    dmr_pc = (d[6] & 0x3F) == 3;
+    dmr_pc = (d[6] & 0x3F) == 3; dmr_p25 = 0;
     if (lh.live && (lh.ysf || lh.src != dmr_src || lh.dst != dmr_dst)) lh_end();   /* new call without an end */
     if (!lh.live) lh_start(0, d[7] & 1, dmr_src, dmr_dst, dmr_pc, 0);
     sd_dmr_lookup(dmr_src, &call, &name);         /* cached: names now; else asks the Fs task (ui_dmr_name later) */
+    dmr_body(call, name);
+    call_band = d[7] & 1; call_live = 1;
+    call_post();
+    DISP_REFRESH();
+    LAMP_REQUEST(0, 0);
+}
+
+/* P25 (DSP cmd 0x59): src[3] dst[3] lcf band nac[2]: as DMR (P25 source IDs are DMR IDs on the networks) */
+void ui_p25(const volatile uint8_t *d)
+{
+    const char *call = 0, *name = 0;
+    call_tag = 0;
+    dmr_src = ((uint32_t)d[0] << 16) | ((uint32_t)d[1] << 8) | d[2];
+    dmr_dst = ((uint32_t)d[3] << 16) | ((uint32_t)d[4] << 8) | d[5];
+    dmr_pc = (d[6] & 0x3F) == 3; dmr_p25 = 1;
+    p25_nac_rx = 1u + ((((uint32_t)d[8] << 8) | d[9]) & 0xFFFu); p25_nac_band = d[7] & 1u;
+    if (lh.live && (lh.ysf != 4 || lh.src != dmr_src || lh.dst != dmr_dst)) lh_end();
+    if (!lh.live) lh_start(4, d[7] & 1, dmr_src, dmr_dst, dmr_pc, 0);
+    sd_dmr_lookup(dmr_src, &call, &name);
     dmr_body(call, name);
     call_band = d[7] & 1; call_live = 1;
     call_post();
@@ -674,7 +716,7 @@ void single_strip(void)
     switch (BAND_CLASS(band)) {
     case 0:  m = "FM"; break;
     case 2:  m = "DR"; break;
-    case 3:  { urmode_t u; parse_ur(band, &u); m = u.kind == 1 ? "DMR" : u.kind == 2 ? "YSF" : u.kind == 3 ? "NXD" : u.kind == 4 ? "M17" : "DV"; } break;
+    case 3:  { urmode_t u; parse_ur(band, &u); m = u.kind == 1 ? "DMR" : u.kind == 2 ? "YSF" : u.kind == 3 ? "NXD" : u.kind == 4 ? "M17" : u.kind == 5 ? "P25" : "DV"; } break;
     default: m = "";   break;
     }
     t[0] = band ? 'B' : 'A';

@@ -1,11 +1,20 @@
 /* TH-D75 V1.03 DSP patch layout (re/d75_dsp_notes.md, measured free in idle, DV/FM RX and TX).
  *  L2FREE  0x1183ED00-0x1183FFFF : 4.8 KB of L2 (the D74 has 48 KB) -> entry stubs and the front end's per-sample loop (fe_samples, 4.0 KB)
  *  DDRFREE 0xC203A000-0xC209FFDF : unused tail of the DSP image window
+ *  LOWFREE 0xC2020000-0xC202FFFF : inside the image window (zero in the file, so zero at boot), zero in every
+ *          memory watch pass across idle, DV/FM RX and FM/DV TX and again after hours of use -> overflow bss.
+ *          0xC2000000-0xC201FFFF is NOT free: it holds static data at run time although the file is zero there.
+ *  HIBSS / HIFREE 0xC20B0000 / 0xC20B8000 : above the image window as on the D74 (link.ld). On the D75 the whole
+ *          0xC20A0000-0xC20C7FFF still reads as its power-up pattern (0xAA with scattered single-bit differences)
+ *          after hours of use -> Codec2 arena and the two stacks (no load, no zeroing needed).
  * Cross-region calls use -mlong-calls. */
 MEMORY
 {
   L2FREE  (rwx) : ORIGIN = 0x1183ED00, LENGTH = 0x1300
   DDRFREE (rwx) : ORIGIN = 0xC203A000, LENGTH = 0x65FE0
+  LOWFREE (rw)  : ORIGIN = 0xC2020000, LENGTH = 0x10000
+  HIBSS   (rw)  : ORIGIN = 0xC20B0000, LENGTH = 0x8000
+  HIFREE  (rw)  : ORIGIN = 0xC20B8000, LENGTH = 0x8000
 }
 ENTRY(dmr_hook)
 orig_feeder = 0x11820A20;
@@ -20,8 +29,12 @@ SECTIONS
   .ddrtext   : { *(.ddrtext) *(.l2text) *(.text .text.*) } > DDRFREE
   .ddrrodata : { *(.rodata .rodata.* .const .const.*) } > DDRFREE
   .ddrdata   : { *(.data .data.* .neardata .neardata.* .fardata .fardata.*) } > DDRFREE
+  .lowbss (NOLOAD) : { *hook.o(.ddrbss) } > LOWFREE          /* 56 KB of hook.c state (P25 did not fit otherwise) */
+  __low_end = .;
   .ddrbss (NOLOAD) : { *(.ddrbss) *(.l2bss) *(.bss .bss.* .far .far.* COMMON) } > DDRFREE
   __ddr_end = .;
+  .hibss (NOLOAD) : { *(.hibss) } > HIBSS
+  .histack (NOLOAD) : { *(.histack) } > HIFREE
   dmr_stack_top = dmr_stack + 0x4000;
   dmr_txstack_top = dmr_txstack + 0x4000;
   /DISCARD/ : { *(.comment) *(.c6xabi.attributes) *(.note*) }
