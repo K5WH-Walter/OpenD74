@@ -1192,6 +1192,17 @@ COLD static void spk_override(void *frame_struct)
         e_af  += 0.005f * (ea - e_af);
         e_det += 0.005f * (e_det_blk - e_det);
         g = e_det > 1.0f ? fsqrt(e_af / e_det) : 0.0f;
+#ifdef D75
+        /* DV mode: the stock speaker path stays silent unless it hears D-STAR, so there is no AF level to copy.
+           Follow the volume knob instead: the ARM's volume byte (shared 0x80000478, the DSP's copy at 0x11829DA4)
+           through the curve measured on the radio in FM (gain = AF / detector level at knob bytes 6..75, see
+           re/d75_dsp_notes.md). Table step 8, linear in between; flat above 112 (not measured there). */
+        if (e_af < 24.0f * 30.0f * 30.0f) {
+            static const float vg[16] = { 0.01686f, 0.03945f, 0.09172f, 0.2111f, 0.4916f, 1.128f, 2.237f, 4.334f, 8.249f, 13.87f, 23.33f, 39.24f, 66.0f, 111.0f, 186.7f, 186.7f };
+            unsigned vb = *(const volatile uint8_t *)0x11829DA4u, k = vb >> 3;
+            g = k >= 15 ? vg[15] : vg[k] + (vg[k + 1] - vg[k]) * (float)(vb & 7u) * 0.125f;
+        }
+#endif
         spk_gain = g;
         if (g > 0.0f) spk_gain_hold = g;
         g *= 256.0f * SPK_TRIM;

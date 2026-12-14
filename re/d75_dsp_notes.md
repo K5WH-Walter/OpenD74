@@ -572,3 +572,21 @@ Differs or is now settled:
 - User regression pass, all good: FM receive in dual band, DMR receive with caller ID, stock D-STAR key-up,
   parrot call from UR = `PC9990` with the stored ID and trim. So the new memory regions (stacks and Codec2
   arena above the window, hook state at 0xC2020000) hold up in receive and transmit.
+
+## Speaker level in DV mode: volume byte and measured curve (image `m2`)
+
+- Band A, DV, UR = DMR target (image `menu2`): the parrot reply decoded but was silent. In DV mode the stock
+  speaker AF (frame +24) is zero unless D-STAR voice is decoded, so `sqrt(E_af / E_det)` is zero.
+- Volume knob = byte 0x80000478 (first byte of the class 1 cmd 8 block, whose next two bytes are the per-band
+  audio flags). Seen from 0x06 to 0xC0 while the knob was turned. DSP copy: 0x11829DA4 (handler at 0x80004AC0
+  copies the word and flags a change).
+- Measured in FM on a DMR channel (gain = AF / detector level as the hook reports it, knob byte read over
+  gmread at the same time):
+
+  | knob byte | 6 | 15 | 18 | 39 | 43 | 63 | 75 |
+  |---|---|---|---|---|---|---|---|
+  | gain | 0.032 | 0.083 | 0.112 | 1.03 | 1.48 | 7.73 | 16.9 |
+
+  About 0.9 dB per step at the low end and 0.6 dB per step at the top. Not measured above 75.
+- `spk_override` on the D75 uses that curve (16-entry table, step 8, flat above 112) whenever the stock AF is
+  below rms 30, and the measured ratio otherwise.
