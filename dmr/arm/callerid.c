@@ -189,20 +189,35 @@ static uint32_t dmr_my_id(void)
     SET_RD(0x10F0u, 8, v);
     return (v[1] == ~v[0] && v[0] - 1u < 16777215u) ? v[0] : 0;
 }
+/* as ui.c publish_txcfg, without M17 (not in the D75 DSP image) */
+#define MY_SEL        (*(volatile uint8_t *)0xC0C002B0u)                 /* D-STAR MY callsign: the YSF source */
+#define MY_CALL(i)    ((const volatile uint8_t *)(0xC0C002B1u + (uint32_t)(i) * 12u))
+uint32_t nxdn_my_id(void);                      /* menu.c */
+uint32_t p25_tx_nac(void);
 static void publish_txcfg(void)
 {
     urmode_t m;
     trim_set_t t;
-    uint32_t mode, id;
+    uint32_t mode, id, c[3];
+    const volatile uint8_t *my = MY_CALL(MY_SEL < 6 ? MY_SEL : 0);
+    int i;
     parse_ur(DISP_SEL & 1u, &m);
     trim_read(&t);
-    mode = (uint32_t)m.kind | (uint32_t)m.flco << 8 | (uint32_t)m.slot << 16 | 1u << 24;      /* CC 1 */
-    if (m.kind != 1) mode = 0;                    /* only DMR targets so far: anything else stays D-STAR */
+    mode = m.kind == 3 ? 3u | (uint32_t)m.flco << 8 | (uint32_t)m.slot << 24                    /* NXDN: RAN */
+         : m.kind == 5 ? 5u | p25_tx_nac() << 8 | (uint32_t)m.flco << 20 | 1u << 21             /* P25: NAC, unit call */
+                       : (uint32_t)m.kind | (uint32_t)m.flco << 8 | (uint32_t)m.slot << 16 | 1u << 24;   /* CC 1 */
+    if (m.kind == 4) mode = 0;                    /* M17 target: the key-up stays D-STAR */
+    for (i = 0; i < 12; i++) {
+        uint8_t ch = i < 8 ? my[i] : ' ';
+        if (ch < 0x21 || ch > 0x7E) ch = ' ';
+        ((uint8_t *)c)[i] = ch;
+    }
     if (t.sel & 0x80u) mode |= 1u << 31;
-    id = dmr_my_id();
-    if (TXCFG[0] == 0x54524D44u && TXCFG[1] == mode && TXCFG[2] == m.dst && TXCFG[3] == id) return;
+    id = m.kind == 3 ? nxdn_my_id() : dmr_my_id();
+    if (TXCFG[0] == 0x54524D44u && TXCFG[1] == mode && TXCFG[2] == m.dst && TXCFG[3] == id
+        && TXCFG[5] == c[0] && TXCFG[6] == c[1] && TXCFG[7] == c[2]) return;
     TXCFG[1] = mode; TXCFG[2] = m.dst; TXCFG[3] = id; TXCFG[4]++;
-    TXCFG[5] = TXCFG[6] = TXCFG[7] = 0x20202020u;
+    TXCFG[5] = c[0]; TXCFG[6] = c[1]; TXCFG[7] = c[2];
     TXCFG[0] = 0x54524D44u;
 }
 /* settings write requested from the PC (tools/thd75mem.py setw): {"SETW", addr, len, data[16]}; only the free
