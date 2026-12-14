@@ -1265,6 +1265,9 @@ int16_t *dmr_process(void *ring, int16_t *src)
 
 #ifndef HOST
     ann_poll(pres[ann_band]);
+#ifdef D75                                 /* idle tick: runs the ARM handler (per-channel RX mode, callerid.c) between calls */
+    if ((blocks & 511u) == 100u && !pres[0] && !pres[1] && !active) mb_send(0x61, 0, 0);
+#endif
 #endif
 
     dt = read_tsc() - t0;

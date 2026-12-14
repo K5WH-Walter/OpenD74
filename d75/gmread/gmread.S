@@ -35,4 +35,4 @@ table:  .word   0xC0000000, 0xC0100000, 0xC0200000      @ 0-2 ARM image
         .word   0xC2200000, 0xC2300000, 0xC2400000      @ 7-9 ARM data / bss
         .word   0xC2A00000                              @ A   referenced by the DSP
         .word   0xC3D00000, 0xC3E00000                  @ B-C DSP/ARM rings, DMA buffers
-        .word   0xC2500000, 0xC2600000, 0xC3B00000      @ D-F (E is the poke command, its entry is unused)
+        .word   0xC2500000, 0xC2600000, 0xC0C00000      @ D-F (E is the poke command, its entry is unused; F = settings mirror)

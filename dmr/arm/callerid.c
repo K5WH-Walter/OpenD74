@@ -107,6 +107,51 @@ typedef const uint8_t *(*region_t)(uint32_t);
 #endif
 #define REGION        ((region_t)REGION_FN)
 
+#ifdef D75
+/* Per-band receive mode for the DSP (rxmode_read() in dmr/dsp/hook.c), the D74 rule from ui.c without the UR
+ * field: DV/DR channel -> D-STAR only; memory name starting DMR / YSF / NXDN / M17 -> that mode only; else FM +
+ * pager. Runs on every DSP message; the DSP sends an idle tick (cmd 0x61) so it also runs between calls.
+ * Off until RXEN holds its magic (tools/thd75mem.py poke), so a wrong address cannot crash every boot. */
+#define RXCFG         ((volatile uint32_t *)0x80001FC0u)
+#define RXCFG_MAGIC   0x444D5852u       /* "RXMD" */
+#define RXEN          (*(volatile uint32_t *)0x80001F78u)
+#define RXEN_MAGIC    0x4E455852u       /* "RXEN" */
+enum { RXM_DMR = 1, RXM_YSF, RXM_NXDN, RXM_M17, RXM_DSTAR, RXM_FM };
+#define BAND_CLASS(b) (*(volatile uint8_t *)(0xC23E4D9Cu + (b) * 0x14u + 2u))    /* 0 FM, 3 DV (live read) */
+#define VM_STATE(b)   (*(volatile uint8_t *)(0xC23E2043u + (b) * 0x10u))         /* 0 VFO, 1 memory (live read) */
+#define MEM_CH(b)     (*(volatile uint16_t *)(0xC23E4D30u + (b) * 2u))           /* memory channel (live read) */
+#define MEM_COUNT     1000u
+#define MEM_NAME(i)   ((const volatile uint8_t *)(0xC0C10000u + (i) * 16u))      /* as on the D74: not checked yet */
+static int name_has(const volatile uint8_t *n, const char *p)
+{
+    for (; *p; p++, n++) { uint8_t c = *n; if (c >= 'a' && c <= 'z') c = (uint8_t)(c - 32); if (c != (uint8_t)*p) return 0; }
+    return 1;
+}
+static uint32_t rx_mode(uint32_t band)
+{
+    uint8_t cls = BAND_CLASS(band);
+    if (cls == 2 || cls == 3) return RXM_DSTAR;
+    if (VM_STATE(band) == 1) {
+        uint32_t i = MEM_CH(band);
+        if (i < MEM_COUNT) {
+            const volatile uint8_t *n = MEM_NAME(i);
+            if (name_has(n, "DMR")) return RXM_DMR;
+            if (name_has(n, "YSF")) return RXM_YSF;
+            if (name_has(n, "NXDN")) return RXM_NXDN;
+            if (name_has(n, "M17")) return RXM_M17;
+        }
+    }
+    return RXM_FM;
+}
+static void publish_rxcfg(void)
+{
+    uint32_t a = rx_mode(0), b = rx_mode(1);
+    if (RXCFG[0] == RXCFG_MAGIC && RXCFG[1] == a && RXCFG[2] == b) return;
+    RXCFG[1] = a; RXCFG[2] = b;
+    RXCFG[0] = RXCFG_MAGIC;
+}
+#endif
+
 static char *put_dec(char *p, uint32_t v)
 {
     char t[10];
@@ -177,6 +222,9 @@ static void post(int type, char *s)
 {
     uint8_t w[24];
     int i, ret, n;
+#ifdef D75
+    if (SCREEN_A() != 0x5f) return;               /* not the main screen (menus): no pop-up over it */
+#endif
     for (n = 0; s[n]; n++) ;
     if (type == 1) {                              /* cover a longer previous pop-up */
         if (POPUP_FLAG_GET() != 1) popup_len = 0;     /* stock replaced or erased it */
@@ -310,6 +358,9 @@ void walk_publish(void);
 uint64_t dmr_dsp_handler(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
 {
     uint32_t h = DSP_MSG_HDR;
+#ifdef D75
+    if (RXEN == RXEN_MAGIC) publish_rxcfg();
+#endif
 #ifndef D75                                /* repeater walk (TX side) is not ported */
     if ((h & 0xFu) == 0 && ((h >> 8) & 0xFFu) == 0x60u) walk_msg(DSP_MSG_DATA);   /* walk the repeater */
     else walk_publish();
