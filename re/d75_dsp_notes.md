@@ -455,3 +455,12 @@ python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin b
   deeper in another mode. Not worth the risk.
 - `make d75-dsp D75_NOMB=` builds with messages to the ARM on (image `rx9`, `Dp1.01.00O09`, `$CA` 0x179B, not
   flashed). The band A default no longer depends on that flag.
+
+## D75 mailbox sender works (image `rx9_gmread2`)
+
+- 60 s of DMR traffic on band B, DMR-only: 70 caller-ID announcements sent, 0 deferred, no hang or reboot.
+- Read from the ARM side afterwards: mailbox 0x80000080 = `00 5a 4b 0c ...` (class 0, cmd 0x5A, sequence 0x4B,
+  12 payload bytes, valid bit cleared again), and the sequence byte at 0x800098A0 = 0x4C. So the message
+  arrived with the expected header and the ARM consumed it. The stock handler ignores cmd below 0x80.
+- This confirms `IPC_SEQ_ADDR` 0x800098A0, the L1D writeback at 0x01845040, the trampoline 0x118299E0 and the
+  CHIPSIG write. `D75_NOMB` is no longer needed as the default.

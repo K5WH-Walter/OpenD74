@@ -29,8 +29,8 @@ dsp:
 # TH-D75 V1.03, receive only, experimental (re/d75_dsp_notes.md). No M17 yet (does not fit), no ARM messages. Speaker override through the TX pack.
 D75_STOCK ?= re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin
 D75_EXTRA ?=
-# messages to the ARM stay off until the D75 mailbox sender is tested: make d75-dsp D75_NOMB= turns them on
-D75_NOMB ?= -DD75_NOMB
+# make d75-dsp D75_NOMB=-DD75_NOMB builds without messages to the ARM
+D75_NOMB ?=
 D75_VER ?= 4f3032
 d75-dsp:
 	$(MAKE) -C dmr/dsp clean
