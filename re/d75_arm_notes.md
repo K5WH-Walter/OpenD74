@@ -52,3 +52,9 @@ branch and literal offsets.
   D-STAR, band B on channel 2 -> FM, band B on channel 40 -> DMR, about a second after the channel change.
   The DSP idle tick (cmd 0x61) drives it.
 - The pop-up is now suppressed unless screen id A is 0x5F (main screen).
+- Screen id A (0xC0033C02) stays 0x5F with a menu open, so it cannot gate the pop-up. Display mode
+  0xC23E5E82 reads 0 on the main screen and 4 in a menu (two snapshots of 0xC23E5000 to 0xC23E6000, 108 bytes
+  differ). The pop-up is now posted only in display modes 0 and 6. Mode 6 is taken from the D74 comment
+  (modes 0/6 use the frequency glyphs) and has not been seen on the D75.
+- Publishing is on by default from image `cid3`. `poke 80001F78 52584f46` ("RXOF") turns it off until the
+  next power-on.

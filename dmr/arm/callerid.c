@@ -111,17 +111,18 @@ typedef const uint8_t *(*region_t)(uint32_t);
 /* Per-band receive mode for the DSP (rxmode_read() in dmr/dsp/hook.c), the D74 rule from ui.c without the UR
  * field: DV/DR channel -> D-STAR only; memory name starting DMR / YSF / NXDN / M17 -> that mode only; else FM +
  * pager. Runs on every DSP message; the DSP sends an idle tick (cmd 0x61) so it also runs between calls.
- * Off until RXEN holds its magic (tools/thd75mem.py poke), so a wrong address cannot crash every boot. */
+ * Addresses confirmed on the radio (re/d75_arm_notes.md). Writing "RXOF" to RXEN (tools/thd75mem.py poke
+ * 80001F78 52584f46) stops the publishing until the next power-on, so RXCFG can be set by hand for tests. */
 #define RXCFG         ((volatile uint32_t *)0x80001FC0u)
 #define RXCFG_MAGIC   0x444D5852u       /* "RXMD" */
 #define RXEN          (*(volatile uint32_t *)0x80001F78u)
-#define RXEN_MAGIC    0x4E455852u       /* "RXEN" */
+#define RXOFF_MAGIC   0x464F5852u       /* "RXOF" */
 enum { RXM_DMR = 1, RXM_YSF, RXM_NXDN, RXM_M17, RXM_DSTAR, RXM_FM };
 #define BAND_CLASS(b) (*(volatile uint8_t *)(0xC23E4D9Cu + (b) * 0x14u + 2u))    /* 0 FM, 3 DV (live read) */
 #define VM_STATE(b)   (*(volatile uint8_t *)(0xC23E2043u + (b) * 0x10u))         /* 0 VFO, 1 memory (live read) */
 #define MEM_CH(b)     (*(volatile uint16_t *)(0xC23E4D30u + (b) * 2u))           /* memory channel (live read) */
 #define MEM_COUNT     1000u
-#define MEM_NAME(i)   ((const volatile uint8_t *)(0xC0C10000u + (i) * 16u))      /* as on the D74: not checked yet */
+#define MEM_NAME(i)   ((const volatile uint8_t *)(0xC0C10000u + (i) * 16u))      /* as on the D74 (live read) */
 static int name_has(const volatile uint8_t *n, const char *p)
 {
     for (; *p; p++, n++) { uint8_t c = *n; if (c >= 'a' && c <= 'z') c = (uint8_t)(c - 32); if (c != (uint8_t)*p) return 0; }
@@ -223,7 +224,7 @@ static void post(int type, char *s)
     uint8_t w[24];
     int i, ret, n;
 #ifdef D75
-    if (SCREEN_A() != 0x5f) return;               /* not the main screen (menus): no pop-up over it */
+    if (DISP_MODE != 0 && DISP_MODE != 6) return; /* main screen only: mode 4 seen with a menu open (screen id A stays 0x5F there) */
 #endif
     for (n = 0; s[n]; n++) ;
     if (type == 1) {                              /* cover a longer previous pop-up */
@@ -359,7 +360,7 @@ uint64_t dmr_dsp_handler(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
 {
     uint32_t h = DSP_MSG_HDR;
 #ifdef D75
-    if (RXEN == RXEN_MAGIC) publish_rxcfg();
+    if (RXEN != RXOFF_MAGIC) publish_rxcfg();
 #endif
 #ifndef D75                                /* repeater walk (TX side) is not ported */
     if ((h & 0xFu) == 0 && ((h >> 8) & 0xFFu) == 0x60u) walk_msg(DSP_MSG_DATA);   /* walk the repeater */
