@@ -254,6 +254,13 @@ COLD int term_dec(void *st, void *out);   /* debug (peek): voice frames out, wor
 #define WANT_FE(b)   (WANT_DMR(b) || WANT_YSF(b) || WANT_M17(b) || WANT_P25(b))   /* the shared 4800 sym/s front end */
 COLD static void band_restart(int b);
 COLD static void walk_tick(void);                /* walk the repeater (below) */
+#ifdef SLED                                /* code-fetch benchmark, see link_d75.ld */
+__asm__("  .section .sled_d,\"ax\"\n  .global sled_d\nsled_d:\n  .rept 2000\n  nop\n  .endr\n  b .s2 b3\n  nop 5\n"
+        "  .section .sled_s,\"ax\"\n  .global sled_s\nsled_s:\n  .rept 2000\n  nop\n  .endr\n  b .s2 b3\n  nop 5\n  .text\n");
+void sled_d(void);
+void sled_s(void);
+uint32_t sled_t[9] DDRBSS;                 /* last: ddr cold, ddr warm, shram cold, shram warm; [4..7] minima; [8] runs */
+#endif
 COLD static void hs_tick(void);                  /* MMDVM terminal: host D-STAR frames (below) */
 COLD static void term_tx_tap(int dv);             /* MMDVM terminal: our D-STAR TX frames -> host (below) */
 #define FOFS_ADDR  0x80001FD0u
@@ -1365,6 +1372,17 @@ int16_t *dmr_process(void *ring, int16_t *src)
     ann_poll(pres[ann_band]);
 #ifdef D75                                 /* idle tick (cmd 0x6F; 0x61 / 0x62 are the MMDVM terminal's): runs the ARM handler (per-channel RX mode, callerid.c) between calls */
     if ((blocks & 511u) == 100u && !pres[0] && !pres[1] && !active) mb_send(0x6F, 0, 0);
+#ifdef SLED
+    if ((blocks & 2047u) == 300u && !pres[0] && !pres[1] && !active) {
+        uint32_t t0 = read_tsc(), t1, t2, t3, t4, d[4];
+        int k;
+        sled_d(); t1 = read_tsc(); sled_d(); t2 = read_tsc();     /* cold (the other sled ran last), then warm */
+        sled_s(); t3 = read_tsc(); sled_s(); t4 = read_tsc();
+        d[0] = t1 - t0; d[1] = t2 - t1; d[2] = t3 - t2; d[3] = t4 - t3;
+        for (k = 0; k < 4; k++) { sled_t[k] = d[k]; if (!sled_t[8] || d[k] < sled_t[4 + k]) sled_t[4 + k] = d[k]; }
+        sled_t[8]++;
+    }
+#endif
 #endif
 #endif
 

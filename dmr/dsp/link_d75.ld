@@ -15,6 +15,10 @@ MEMORY
   LOWFREE (rw)  : ORIGIN = 0xC2020000, LENGTH = 0x10000
   HIBSS   (rw)  : ORIGIN = 0xC20B0000, LENGTH = 0x8000
   HIFREE  (rw)  : ORIGIN = 0xC20B8000, LENGTH = 0x8000
+  /* -DSLED benchmark only (hook.c): two 8 KB code sleds on the same L1P sets (both 0x6000 mod 32 KB), one in DDR
+     and one in the on-chip shared RAM, to compare the cost of fetching code from each */
+  SLEDD   (rwx) : ORIGIN = 0xC2096000, LENGTH = 0x2000
+  SLEDS   (rwx) : ORIGIN = 0x80016000, LENGTH = 0x2000
 }
 ENTRY(dmr_hook)
 orig_feeder = 0x11820A20;
@@ -25,6 +29,8 @@ SECTIONS
   /* data placement (L2 vs DDR) measured to make no difference (2026-12-11); L2 is kept for per-block code */
   .l2bss (NOLOAD) : { } > L2FREE                 /* the entry's saved-SP words are in DDR here */
   __l2_end = .;
+  .sled_d : { *(.sled_d) } > SLEDD
+  .sled_s : { *(.sled_s) } > SLEDS
 
   .ddrtext   : { *(.ddrtext) *(.l2text) *(.text .text.*) } > DDRFREE
   .ddrrodata : { *(.rodata .rodata.* .const .const.*) } > DDRFREE
