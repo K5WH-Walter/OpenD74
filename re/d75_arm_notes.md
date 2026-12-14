@@ -300,3 +300,7 @@ Band B (2026-12-14, image `u6`, reader watches):
 - Both bands can be DV on the D75 (band class 3 on both).
 - A band in VFO has no memory name, so it transmits colour code 1 (the `CCn` tag needs a memory channel).
 - User: key beeps sound clipped with band B selected, normal on A. Not looked at yet.
+
+Image `u7` on hardware (ARM 0x0C8D): user reports the walk and the permit beep work on both bands, and the clipped
+key beeps on band B are gone. Cause of the clipping not established (it disappeared with the band-index fix).
+Still open for the walk: slot timing against a repeater (`TX_DL_OFS`), no repeated call observed yet.
