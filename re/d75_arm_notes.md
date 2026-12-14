@@ -239,3 +239,14 @@ Walk on a real repeater channel (DV memory with shift, 997 Duplex), read with th
   receive. If PTT is released after a drop and before the next request, the walk ends without one. Fixed for the
   D75 by clearing it in `publish()` (every DSP message). The D74 code has the same hole (upstream candidate).
 - The DSP had decoded this repeater's downlink once on band A (`dl_ok` 1), so it is in range.
+
+Image `u2` on hardware (ARM 0xA8DA), repeater channel on band A, single-band display, 997 Duplex:
+
+- First key-up: drops 4, re-keys 4, PERMIT requested once, alignment mode 5 (phased re-key 357 ms after a
+  downlink on DSP band 0), TALK polled 172 times. The latch fix works and the whole sequence ran.
+- That permit was false. The user heard no beep and no reply, and a 60 s IC-9700 IF recording of the repeater
+  output (`captures/d75_u2_rptr_if.wav`) holds no carrier and no DMR sync. Band B (hidden) was on the same
+  frequency in DMR mode at the time. With band B tuned away: deny beep every time, as expected for a repeater
+  that does not hear the radio.
+- Open: what the DSP took for a downlink (`cach_new` on band 0) with both bands on one frequency. Not reproduced
+  under observation yet. The permit beep itself is still unheard on the D75.
