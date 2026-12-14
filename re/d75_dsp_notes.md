@@ -519,3 +519,16 @@ python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin b
   -630 Hz within about a second, so the modulator path is AC-coupled for this purpose. A carrier shift has to
   come from the synthesizer, as on the D74.
 - Hotspot after RXOffset = TXOffset = -800 in pi-star: centre +50 to +67 Hz (was +791), deviation 1810 to 1825.
+
+## DMR transmit works (images `tx2` DSP + `cid4` ARM, flashed as `tx3`)
+
+- TXCFG poked (private call 9990, simplex, CC 1), TXCAL poked (factor 2.57, trim +640 Hz).
+- Off air through the IC-9700: centre within 15 Hz of zero, outer deviation 1900 to 1920 Hz.
+- Hotspot (pi-star, simplex, offsets -800): logged the call with BER 0.5%, BrandMeister parrot answered, and the
+  D75 decoded the reply on band B. User: sounded fine.
+- So the D-STAR to AMBE+2 transcoder, the DMR framing, the PTT-release hold and the ARM frequency trim all work
+  on the D75. The trim hook's `DISP_SEL` is the PTT band, and the synthesizer follows a 640 Hz change to within
+  the measurement error.
+- A stock D-STAR key-up with the trim hook installed and no TXCFG still decodes on the 9700.
+- Still PC-set and lost at power-off: TXCFG (target, ID) and TXCAL (trim). The permanent versions are the UR
+  field parser and the menu items in `ui.c`, `menu.c` and `trim.c`.
