@@ -209,3 +209,19 @@ Image `w3` on hardware (ARM 0xEA95, DSP 0x735C `Dp1.01.00O16`), user report "see
 - YSF UR target: transmit works through the hotspot (echo, and linked to a conference). First non-DMR transmit
   on the D75. Receive has some crackling (not yet measured).
 - NXDN and P25 targets: not tested (hotspot modes off). DMR repeater: out of reach from the user's location.
+
+## Main-screen lines (ui.c), ported 2026-12-14
+
+The D74's UI hooks at the D75's tables. All compared image to image:
+
+- Redraw entries (12 B each): D74 0xC002ED50, D75 0xC0032A30. Entries 0..8 hold the dual-mode handler (D74
+  0xC0053AA9, D75 0xC005BE69), entries 9..12 the four single-band pane handlers (D75 0xC0032C33 / 6D / 8F / B1).
+- Region tables: ACTIVE 0xC016CCEC, INACTIVE 0xC016CD2C, same shape as the D74's. The descriptors of ACTIVE A/B
+  layouts 2, 4, 5 and INACTIVE A/B layout 2 are byte-identical to the D74's, so the D74 coordinates apply.
+  Empty slots filled: 0xC016CD30 / 50 (INACTIVE layout 1), 0xC016C51C / 544 / 6FC / 724 (ACTIVE L4 / L5 idx 4).
+- Functions: redraw bits 0xC0028916 (reads u16 0xC23E5CD0), pane erase 0xC0032C32, frequency post 0xC005C2DA
+  (23 of 24 leading instructions match D74 0xC0053EA2). All three have the D74's instruction sequence.
+- `INACTIVE_BAND` 0xC23E5B47: read 1 on the radio with band A selected in single-band display.
+- Differences from the D74 build: callerid.c keeps publishing RXCFG / TXCFG (band A rule); posting is skipped
+  unless `DISP_MODE` is 0 or 6; widget buffer 28 bytes; no pager pop-up; SD lookups and logs are stubs (no
+  names, no LASTHEARD.CSV) until sdlook.c is ported; no clock call (only the logs use it).

@@ -151,13 +151,23 @@ D75_MENU = $(foreach a,c0043d7c c0069704 c00741d4 c00976d4 c014ba4c c014bf9c,--w
 	--half c000409c=4b00:b538 --half c000409e=4718:0004 --ptr c00040a0=t1_text:f00c000d \
 	$(foreach a,c0042f4c c00431f0 c00435c4 c00437b8 c0043c6c,--word $(a)=le_desc:c0043d84) \
 	--half c0043d18=481a:a01a --word c0043d84=le_desc:5f000700
+# Main-screen lines (ui.c): the D74's UI_PATCHES at the D75's tables (same shapes, descriptors identical):
+#  INACTIVE layout 1 A / B 0xC016CD30 / 50, ACTIVE A L4, A L5, B L4, B L5 idx 4 0xC016C51C / 544 / 6FC / 724,
+#  redraw entries 0xC0032A30 + 12k (k 0..8 dual, 9..12 single-band panes)
+D75_UI = --word c016cd30=strip_a:00000000 --word c016cd50=strip_b:00000000 \
+	--word c016c51c=dv_call_a4:00000000 --word c016c544=dv_call_a5:00000000 \
+	--word c016c6fc=dv_call_b4:00000000 --word c016c724=dv_call_b5:00000000 \
+	--ptr c0032a9c=single_strip:c0032c33 --ptr c0032aa8=single_strip:c0032c6d \
+	--ptr c0032ab4=single_strip:c0032c8f --ptr c0032ac0=single_strip:c0032cb1 \
+	$(foreach a,c0032a30 c0032a3c c0032a48 c0032a54 c0032a60 c0032a6c c0032a78 c0032a84 c0032a90,--ptr $(a)=dual_inactive:c005be69)
 d75:
-	$(CC) $(CFLAGS) -DD75 -c callerid.c -o callerid_d75.o
+	$(CC) $(CFLAGS) -DD75 -DUI_LINES -c callerid.c -o callerid_d75.o
+	$(CC) $(CFLAGS) -DD75 -c ui.c -o ui_d75.o
 	$(CC) $(CFLAGS) -DD75 '-DMENU_SRC="$(D75_STOCK)"' -c menu.c -o menu_d75.o
 	$(CC) $(CFLAGS) -DD75 '-DMENU_SRC="$(D75_STOCK)"' -c trim.c -o trim_d75.o
 	$(CC) $(CFLAGS) -DD75 -c walk.c -o walk_d75.o
-	$(CC) -mcpu=arm926ej-s -mthumb -nostdlib -T link_d75.ld -Wl,--no-warn-rwx-segments -o callerid_d75.elf callerid_d75.o menu_d75.o trim_d75.o walk_d75.o -lgcc
+	$(CC) -mcpu=arm926ej-s -mthumb -nostdlib -T link_d75.ld -Wl,--no-warn-rwx-segments -o callerid_d75.elf callerid_d75.o ui_d75.o menu_d75.o trim_d75.o walk_d75.o -lgcc
 	python3 ../../tools/arm_patch.py $(D75_BASE) callerid_d75.elf $(D75_OUT) --ptr c0140394=dmr_dsp_handler:c00d37e1 \
 	    --bl c00d6540=tx_freq:c006dda4 $(D75_MENU) \
-	    --ptr c0140480=beep_on:c00d3839 --ptr c0140484=beep_off:c00d384b
+	    --ptr c0140480=beep_on:c00d3839 --ptr c0140484=beep_off:c00d384b $(D75_UI)
 .PHONY: d75

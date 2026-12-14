@@ -33,6 +33,20 @@
 #include <stdint.h>
 
 /* ---- stock firmware (Thumb addresses |1) ---- */
+#ifdef D75                                 /* TH-D75 V1.03: re/d75_arm_notes.md "Main-screen lines" */
+#define REDRAW_BITS   ((void (*)(uint16_t *))0xc0028917u)
+#define PANE_ERASE    ((void (*)(void))0xc0032c33u)
+#define FREQ_POST     ((void (*)(uint32_t))0xc005c2dbu)
+#define WIDGET_INIT   ((void (*)(uint8_t *, int, const char *))0xc0034321u)
+#define WIDGET_POST   ((int (*)(uint8_t *))0xc003c695u)
+#define DUAL_INACTIVE ((void (*)(void))0xc005be69u)
+#define DISP_REFRESH  ((void (*)(void))0xc003c181u)
+#define LAMP_REQUEST(a, b) ((void (*)(uint32_t, uint32_t, uint32_t))0xc003db73u)(a, b, 0)
+#define SINGLE_FLAG   (*(volatile uint8_t *)0xC23E2086u)
+#define DISP_SEL      (*(volatile uint8_t *)0xC23E5E7Eu)
+#define DISP_MODE     (*(volatile uint8_t *)0xC23E5E82u)    /* 0 = main screen, 4 = menu */
+#define WIDGET_SZ     28                                    /* the stock callers clear 28 bytes here, 24 on the D74 */
+#else
 #define REDRAW_BITS   ((void (*)(uint16_t *))0xc0025a77u)  /* copy UI redraw-request bits (0xC235E1A0) */
 #define PANE_ERASE    ((void (*)(void))0xc002ef3bu)         /* kind 0xA handler: if bit 7, post pane type 0 (erase) */
 #define FREQ_POST     ((void (*)(uint32_t))0xc0053ea3u)     /* format band's frequency, post widget type 0 (A) / 3 (B) */
@@ -45,6 +59,16 @@
 #define SINGLE_FLAG   (*(volatile uint8_t *)0xC235ABB6u)    /* 1 = single-band display */
 #define DISP_SEL      (*(volatile uint8_t *)0xC235E2F8u)    /* active band on screen */
 
+#define WIDGET_SZ     24
+#endif
+
+#ifdef D75
+#define INACTIVE_BAND (*(volatile uint8_t *)0xC23E5B47u)
+#define UR_CALL(b)    ((const volatile uint8_t *)(0xC23E370Fu + (b) * 0x28u))
+#define BAND_CLASS(b) (*(volatile uint8_t *)(0xC23E4D9Cu + (b) * 0x14u + 2u))
+#define TXCFG         ((volatile uint32_t *)0x80001F80u)
+#define TXCFG_MAGIC   0x54524D44u
+#else
 #define INACTIVE_BAND (*(volatile uint8_t *)0xC235DFF3u)
 /* UR call, 8 chars (NUL padded) at +0xF of the band's current channel record 0xC235C1A0 + band*0x28 (the table
  * the stock mode getter 0xc0011f18 and record copier 0xc00115ac read). Not 0xC235D378: that is a CAT scratch
@@ -55,6 +79,7 @@
 #define TXCFG         ((volatile uint32_t *)0x80001F80u)
 #define TXCFG_MAGIC   0x54524D44u       /* "DMRT" */
 #define BAND_CLASS(b) (*(volatile uint8_t *)(0xC235D3C8u + (b) * 0x14u + 2u))   /* 0 FM, 3 DV, 2 DR (H) */
+#endif
 
 /* ---- region descriptors: x, y (u16), rows, cols, gap, lgap, b8, half-width dots, b10, font
  * font: 0 8x16, 1 12x24, 2 16x32, 3 24x48, 4 6x12 ---- */
@@ -90,9 +115,12 @@ static char mode_txt[2][8];
 
 static void post_text(int type, const char *s)
 {
-    uint8_t w[24];
+    uint8_t w[WIDGET_SZ];
     int i;
-    for (i = 0; i < 24; i++) w[i] = 0;
+#ifdef D75
+    if (DISP_MODE != 0 && DISP_MODE != 6) return;   /* a menu is open: the regions would draw over it */
+#endif
+    for (i = 0; i < WIDGET_SZ; i++) w[i] = 0;
     WIDGET_INIT(w, type, s);
     w[3] = (uint8_t)((w[3] & 0xF8) | 2);
     WIDGET_POST(w);
@@ -124,7 +152,11 @@ void p25_nac_heard(uint32_t nac);               /* menu.c: Auto learns the NAC o
 static uint32_t p25_nac_rx, p25_nac_band;      /* last received P25 NAC + 1 (0 = none) and its band; stored from the
                                                    UI task, only for a band set up to transmit P25 (see ur_update) */
 uint32_t dmr_simplex(void);                                             /* trim.c */
+#ifdef D75
+#define mmdvm_term 0                                                    /* the D75 has its own terminal mode */
+#else
 extern uint8_t mmdvm_term;                                              /* mmdvm.c: terminal mode in effect */
+#endif
 static void publish_txcfg(const urmode_t *m)
 {
     uint32_t mode = m->kind == 3 ? 3u | (uint32_t)m->flco << 8 | (uint32_t)m->slot << 24        /* NXDN: RAN */
@@ -157,8 +189,13 @@ static void publish_txcfg(const urmode_t *m)
 #define RXCFG         ((volatile uint32_t *)0x80001FC0u)
 #define RXCFG_MAGIC   0x444D5852u       /* "RXMD" */
 enum { RXM_DMR = 1, RXM_YSF, RXM_NXDN, RXM_M17, RXM_DSTAR, RXM_FM, RXM_P25 };
+#ifdef D75
+#define VM_STATE(b)   (*(volatile uint8_t *)(0xC23E2043u + (b) * 0x10u))
+#define MEM_CH(b)     (*(volatile uint16_t *)(0xC23E4D30u + (b) * 2u))
+#else
 #define VM_STATE(b)   (*(volatile uint8_t *)(0xC235AB73u + (b) * 0x10u))      /* CAT VM: 0 VFO, 1 memory (H) */
 #define MEM_CH(b)     (*(volatile uint16_t *)(0xC235D30Cu + (b) * 2u))       /* CAT MR channel (H) */
+#endif
 #define MEM_COUNT     0x471u
 #define MEM_NAME(i)   ((const volatile uint8_t *)(0xC0C10000u + (i) * 16u))  /* settings mirror 0x10000 + ch*16 */
 
@@ -286,9 +323,11 @@ static void ur_update(uint16_t bits)
         if ((cls == 2 || cls == 3) && pm.kind == 5) p25_nac_heard(p25_nac_rx - 1u);
         p25_nac_rx = 0;
     }
+#ifndef D75                                /* D75: callerid.c publishes both (its band A rule differs) */
     publish_txcfg(&m);
     publish_rxcfg();
     trim_poll();
+#endif
     if (bits & 0x7F) post_ur(sel, &m);
 }
 
@@ -319,8 +358,13 @@ static void call_post(void)
 }
 
 /* ---- last heard: one CSV line per received call (sdlook.c appends it to LASTHEARD.CSV) ---- */
+#ifdef D75                                 /* ponytail: no clock until the SD logs are ported (sdlook.c), they are its only use */
+#define TIME_GET(p, n) do { int k_; for (k_ = 0; k_ < 6; k_++) (p)[k_] = 0; } while (0)
+#define BAND_FREQ(b) (*(volatile uint32_t *)(0xC23E3700u + (b) * 0x28u))
+#else
 #define TIME_GET   ((void (*)(uint8_t *, int))0xc001a89fu)   /* 6 bytes YY MM DD hh mm ss (binary); 1 = read the RTC */
 #define BAND_FREQ(b) (*(volatile uint32_t *)(0xC235C1A0u + (b) * 0x28u))   /* current channel RX frequency, Hz */
+#endif
 void sd_log_line(const char *s, unsigned n);                            /* sdlook.c */
 int sd_dmr_lookup(uint32_t id, const char **call, const char **name);   /* sdlook.c */
 static struct { int live, ysf, band, pc; uint32_t src, dst, freq; uint8_t t0[6]; char call[11], dcall[11]; } lh;   /* ysf: 0 DMR, 1 YSF, 2 NXDN, 3 M17 */
@@ -531,6 +575,13 @@ void ui_m17(const volatile uint8_t *d)
 }
 
 /* ---- POCSAG pages (DSP cmd 0x5E, 16-byte chunks; see dmr/dsp/hook.c pg_send) ---- */
+#ifdef D75                                 /* no pager pop-up on the D75 yet (POCSAG is the first feature to drop) */
+void ui_page(const volatile uint8_t *d) { (void)d; }
+/* ponytail: SD lookups and logs answer "not found" until sdlook.c is ported */
+int sd_tg_lookup(uint32_t id, const char **name) { (void)id; (void)name; return 0; }
+int sd_dmr_lookup(uint32_t id, const char **call, const char **name) { (void)id; (void)call; (void)name; return 0; }
+void sd_log_line(const char *s, unsigned n) { (void)s; (void)n; }
+#else
 void sd_page_line(const char *s, unsigned n);                           /* sdlook.c */
 uint32_t pager_ric(void);                                               /* menu.c: 995 Pager RIC, 0 = not set */
 #define PG_MAX 120
@@ -679,6 +730,7 @@ void ui_page(const volatile uint8_t *d)
     if (last && pg_next > 0) { pg_next = -1; page_done(); }
 }
 
+#endif
 /* call ended: keep the line as "last heard" */
 void ui_end(void)
 {
