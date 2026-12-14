@@ -612,3 +612,19 @@ Differs or is now settled:
 - Programming mode: one flash attempt got no handshake and the radio showed "data error!", after my CAT polling
   had been running on the port shortly before. The attempt's trace is empty. A second attempt after a clean
   power cycle flashed normally. Stop all serial traffic before the radio goes into programming mode.
+
+## YSF receive crackle: block overruns (2026-12-14)
+
+30 s status captures during YSF receive on band A (`captures/d75_w3_ysf.wav`, `_w4_`, `_w5_`), budget 139.2k
+cycles per block:
+
+| image | change | FICH stage worst | DCH worst | worst blocks (2 s windows) |
+|---|---|---|---|---|
+| w3 (O16) | none | 79k | 58k | 128k to 145k |
+| w4 (O17) | frame slicing and FICH decode in separate calls (`ysf_rx.c`, D75 only) | 42k | 58k | 119k to 147k, 3 of 14 over budget |
+| w5 (O18) | also: `rx->busy = 1` when an aux sync callback ran (`dmr_rx.c`, FE_SPLIT only) | 42k | 59k | 105k to 124k, none over budget |
+
+- Vocoder underruns 0 in all three. Mean load 57k to 70k.
+- Open: the worst blocks in w5 still show front end ~46k (mean 27k) together with YSF ~40k, so the busy flag did
+  not separate those two as intended. The front end's extra ~20k may not be the aux callback. The gain in w5 came
+  from somewhere (the DCH block is now 95k total), but the mechanism is not confirmed.
