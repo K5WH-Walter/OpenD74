@@ -261,3 +261,16 @@ Correction (same day): the permits on the repeater channel were real, not false.
 - Open: the permit beep was requested 6 times and never heard. The deny beep is heard. Suspect: the 50 ms tone is
   cut by the re-key 200 ms after the request (`WALK_BEEP_MS`), if the D75's speaker amplifier takes longer to
   come up than the D74's ~30 ms.
+
+Image `u3` (DSP `O1A`, test build with `-DWALK_BEEP_MS=600`), accepted walk on the repeater, IC-9700 with antenna
+on the output (`captures/d75_u3_rptr_if.wav`, 120 s):
+
+- 2.2 to 9.0 s: continuous 4FSK, rms deviation 1480 Hz, carrier +170 Hz, 200 base-station data syncs, 0 voice
+  syncs, no LC. The repeater woke up and sent idle bursts only.
+- 9.0 to 14.3 s: an 800 Hz tone at about 500 Hz deviation (the repeater's CW ID), then off.
+- The user's call (several seconds of speech after the permit) does not appear in the output. Either the uplink is
+  too weak (the repeater answers about 1 wake-up in 10) or the bursts are off the slot. Not separable from this.
+- Permit beep still not heard with the 600 ms window, so the re-key cutting it is not the cause. New suspect: the
+  permit beep is the only one requested while a DMR signal is present, where the hook mutes the stock audio and
+  must re-create the tone itself (`beep_poll`, BEEP_SEQ, tone list 0x80000480). That path has not been shown to
+  work on the D75. The deny beep plays through the stock path with no signal present.
