@@ -335,6 +335,14 @@ YSF_COLD static void service_fich(ysf_rx_t *y)
         int d = slice_dibit((y->sv[k] - ls_c) * ig), bit = 2 * (k + YSF_SYNC_SYMS);
         wr(y->frame, bit, d >> 1); wr(y->frame, bit + 1, d & 1);
     }
+#ifdef D75                                 /* the refit and slicing alone are a block's worth here: FICH next call */
+    (void)want_dch;
+    y->stage = 3;
+}
+YSF_COLD static void service_fich2(ysf_rx_t *y)
+{
+    int want_dch = 0;
+#endif
     TRACE("frame ts %u g %.1f c %.1f -> refit g %.1f c %.1f ", y->ready_ts, y->g, y->c, ls_g, ls_c);
     if (!decode_fich(y)) {
         TRACE("FICH BAD\n");
@@ -381,6 +389,9 @@ int ysf_rx_service(ysf_rx_t *y)
     if (st == 0 && !y->ready) return 0;
     t0 = y->tsc ? y->tsc() : 0;
     if (st == 0) service_fich(y);
+#ifdef D75
+    else if (st == 3) { service_fich2(y); st = 0; }
+#endif
     else if (st == 1) { service_dch(y); y->stage = y->want_voice ? 2 : 0; }
     else { decode_vd2_voice(y); y->stage = 0; }
     if (y->tsc) {
