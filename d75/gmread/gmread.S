@@ -8,6 +8,8 @@
         .thumb_func
 gm_addr:
         lsrs    r3, r1, #20
+        cmp     r3, #0xE
+        beq     poke
         lsls    r3, r3, #2
         adr     r2, table
         ldr     r3, [r2, r3]
@@ -15,7 +17,17 @@ gm_addr:
         lsrs    r1, r1, #12
         adds    r1, r1, r3
         bx      lr
+@ "GM E0AAVV,01": write byte VV to 0x80001F00 + AA (the OpenD74 ARM-to-DSP config page, nothing else is reachable),
+@ then read it back as the reply.
+poke:   ldr     r2, page
+        lsls    r3, r1, #16
+        lsrs    r3, r3, #24
+        adds    r2, r2, r3
+        strb    r1, [r2]
+        movs    r1, r2
+        bx      lr
         .align  2
+page:   .word   0x80001F00
 table:  .word   0xC0000000, 0xC0100000, 0xC0200000      @ 0-2 ARM image
         .word   0x11800000                              @ 3   DSP L2 (only 0x40000 is real)
         .word   0x80000000                              @ 4   shared RAM (only 0x20000 is real)
@@ -23,4 +35,4 @@ table:  .word   0xC0000000, 0xC0100000, 0xC0200000      @ 0-2 ARM image
         .word   0xC2200000, 0xC2300000, 0xC2400000      @ 7-9 ARM data / bss
         .word   0xC2A00000                              @ A   referenced by the DSP
         .word   0xC3D00000, 0xC3E00000                  @ B-C DSP/ARM rings, DMA buffers
-        .word   0xC2500000, 0xC2600000, 0xC3B00000      @ D-F
+        .word   0xC2500000, 0xC2600000, 0xC3B00000      @ D-F (E is the poke command, its entry is unused)

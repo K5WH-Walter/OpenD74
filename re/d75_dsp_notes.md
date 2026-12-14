@@ -408,3 +408,11 @@ python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin b
   is untested on the radio.
 - Not checked: what the flag does with tone squelch, DV mode, or while the other band has priority. The D74
   has the same open item (ROADMAP "Squelch-based idle skipping never triggers"), and the same bytes exist there.
+
+## Poke command in the ARM reader
+
+- `d75/gmread` now also takes `GM E0AAVV,01`: write byte VV to 0x80001F00 + AA, then read it back. Only the
+  OpenD74 config page is reachable. Cave is 104 bytes at 0xC019D000.
+- PC side: `tools/thd75mem.py --regions poke ADDR HEX` and `rxmode A B` (writes RXCFG, magic last). This sets
+  per-band RX modes, and the other config words, before any ARM port exists.
+- Image `rx8_gmread2.KEX` = `rx8` DSP plus this reader. Not flashed, so the poke is untested on the radio.

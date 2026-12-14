@@ -43,11 +43,24 @@ class Mem:
         return bytes(out)
 
 
+    def poke(self, addr, data):
+        """Write bytes to the OpenD74 config page 0x80001F00..FF (d75/gmread poke command, region E)."""
+        if not (0x80001F00 <= addr and addr + len(data) <= 0x80002000):
+            raise SystemExit('poke only reaches 0x80001F00..0x80001FFF')
+        for i, v in enumerate(data):
+            got = self.raw(0xE00000 | ((addr + i) & 0xFF) << 8 | v, 1)
+            if got[0] != v:
+                raise IOError('poke %#x: wrote %02x, read back %02x (reader without the poke command?)' % (addr + i, v, got[0]))
+
+
+RXM = ['auto', 'dmr', 'ysf', 'nxdn', 'm17', 'dstar', 'fm']     # dmr/dsp/hook.c RXM_*
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--port', default='/dev/ttyACM0'); ap.add_argument('--base', default='c0000000')
     ap.add_argument('--regions', action='store_true')
-    ap.add_argument('cmd', choices=['read', 'probe']); ap.add_argument('args', nargs='*')
+    ap.add_argument('cmd', choices=['read', 'probe', 'poke', 'rxmode']); ap.add_argument('args', nargs='*')
     a = ap.parse_args(); m = Mem(a.port, None if a.regions else int(a.base, 16))
     if a.cmd == 'probe':
         for n in (1, 16, 256):
@@ -55,6 +68,12 @@ def main():
         m.s.reset_input_buffer(); m.s.write(b'GM FFFFFF,02\r'); time.sleep(0.5)
         print('out of range (FFFFFF,02) ->', m.s.read(64))
         return
+    if a.cmd == 'poke':                     # poke ADDR HEXBYTES
+        m.poke(int(a.args[0], 16), bytes.fromhex(a.args[1])); return
+    if a.cmd == 'rxmode':                   # rxmode A B (auto dmr ysf nxdn m17 dstar fm): RXCFG, magic last
+        import struct
+        m.poke(0x80001FC4, struct.pack('<II', RXM.index(a.args[0]), RXM.index(a.args[1])))
+        m.poke(0x80001FC0, b'RXMD'); return
     addr, n = int(a.args[0], 16), int(a.args[1], 0)
     d = m.read(addr, n, progress=len(a.args) > 2)
     if len(a.args) > 2:
