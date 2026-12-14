@@ -599,3 +599,16 @@ Differs or is now settled:
   0x1182D5E5 (band A receive object + 0x3D) both follow BY exactly, the audio-on byte stays 0. The band B twins
   are 0x1182A3A2 and 0x118305E5, which were in the earlier signal-to-noise diff for band B in FM.
 - `SQ_OPEN(b)` now reads object + 0x3D: 0x1182D5E5 + band * 0x3000.
+
+## Image `m3` on hardware: DMR on band A in DV mode
+
+- Status packets with band A in VFO, DV, UR = `TG91`: mode "A DMR", voice syncs and bursts counting, LC = TG 91,
+  4400 vocoder frames, speaker gain 0.2111 from the volume table (AF rms 0). Still no sound: the stock firmware
+  keeps the speaker shut in DV mode.
+- Menu "FM Auto Det. on DV" (item 132, label 188) set to On fixes it: the radio then opens analog audio for a
+  non-D-STAR signal and the override replaces it. User: audio works and levels line up with FM channels. Upstream
+  relies on the same setting on the D74 (`research/arm_modes_ui.md`). This is a user-facing requirement for
+  digital modes on a DV channel.
+- Programming mode: one flash attempt got no handshake and the radio showed "data error!", after my CAT polling
+  had been running on the port shortly before. The attempt's trace is empty. A second attempt after a clean
+  power cycle flashed normally. Stop all serial traffic before the radio goes into programming mode.
