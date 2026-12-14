@@ -116,3 +116,31 @@ Settled or different:
 - Settings 0x10E4 to 0x10FF: read 0xFF, and writes at 0x10EC / 0x10F0 through 0xC00116C6 are kept (their open
   item).
 - Backlight request: 3 arguments on the D75 (0xC003DB72).
+
+## Menu items (image `menu1`, not flashed yet)
+
+Items 221..225 after the 221 stock ones: 993 DMR ID, 994 NXDN ID, 995 Pager RIC, 996 Digital TX Trim, 997 DMR
+Hotspot (Duplex / Simplex). `menu.c` and `trim.c` are shared with the D74 through `#ifdef D75` blocks; the D74
+image is unchanged.
+
+| what | D74 | D75 | check |
+|---|---|---|---|
+| item table (16 B each) | 0xC012F138, 201 | 0xC014C1A8, 221 | 6 literals hold it, all found by full scan |
+| adr -> ldr sites for it | 0xC012F0F0 / F118 | 0xC014C160 / C188 | same halfwords a111 / a007, both resolve to the table start |
+| count bounds | 0xC012F106, ED3C, ED42 | 0xC014C176, BDA8, BDAE | `cmp #0xDD` x2, `movs #0xDC` |
+| System subgroup entry {count, first, label} | count at 0xC0150430 | count at 0xC017D7E8 | reads {3, 218, 0x38}: Language, Version, Reset |
+| "999" special case | item 200 | item 220 (`cmp #0xDC` at 0xC014BEA6) | so the new items number 993 up |
+| row formatters kind 3 / kind 0 | 0xC013016F / 014F | 0xC014D3D1 / D3B1 | the ones 11 and 125 stock items use |
+| item -> text editor pairs | 0xC005E614, adr at 0xC005E5F8 | 0xC0068AF8, adr at 0xC0068ADC | 11 stock pairs, first (168, 1) |
+| text-editor descriptors (20 B) | 0xC0060240, 47, empty 41..43 | 0xC006A808, 57, empty 51..53 | filled in place, no relocation |
+| empty key map / charset | 0xC011EA70 / 0xC011F87C | 0xC014FE28 / 0xC0150EF8 | from descriptor 8's page tables |
+| label getter / option-text getter | 0xC0000238 / 0xC0003D54 | 0xC0000238 / 0xC000409C | instruction-identical; T0 0xC000026C, T1 0xC00040D0 |
+| item -> list editor lookup, pairs | 0xC003DEA0, 0xC003DECC | 0xC0042C9C, 0xC0042CC8 | same first 8 bytes |
+| list-editor descriptors (20 B) | 0xC003ED5C, 130 | 0xC0043D84, 145 | 5 literals + adr at 0xC0043D18 (a01a) |
+| editor key handler / its call | 0xC005F5C8 / 0xC005EBA2 | 0xC0069B7C / 0xC006911A | signature match, BL target verified by arm_patch |
+| editor state / buffer | 0xC2214C1A / 0xC235A8DC | 0xC2214BB2 / 0xC23E1E68 | literal map only, not seen live |
+| LANG / MEMCPY | 0xC000FD58 / 0xC00105DE | 0xC0010AD8 / 0xC00113CA | called by the getters above |
+
+- No P25 NAC item on the D75 yet: it needs a fourth text-editor slot, which means relocating that table.
+- Not checked on hardware: everything in this section. The two getters are used by every menu label and option
+  text, so a mistake there would show all over the menus.

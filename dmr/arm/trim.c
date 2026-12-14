@@ -24,10 +24,25 @@
  */
 #include <stdint.h>
 
+#ifdef D75                                 /* TH-D75 V1.03: only the two menu items here; tx_freq is in callerid.c */
+#define SET_RD   ((int (*)(uint32_t, uint32_t, void *))0xc0011611u)
+#define SET_WR   ((int (*)(uint32_t, uint32_t, const void *))0xc00116c7u)
+#define MEMCPY   ((void (*)(void *, const void *, uint32_t))0xc00113cbu)
+#define LANG     ((int (*)(void))0xc0010ad9u)
+#define LE_PAIRS 0xc0042cc8u               /* stock item -> list editor pairs */
+#define LE_TRIM  145                       /* our list editors follow the 145 stock ones (ids 0..144) */
+#define ITEM_TRIM 224
+#define T1_BASE  0xc00040d0u
+#else
 #define SET_RD   ((int (*)(uint32_t, uint32_t, void *))0xc0010825u)
 #define SET_WR   ((int (*)(uint32_t, uint32_t, const void *))0xc00108dbu)
 #define MEMCPY   ((void (*)(void *, const void *, uint32_t))0xc00105dfu)
 #define LANG     ((int (*)(void))0xc000fd59u)                              /* 1 = Japanese */
+#define LE_PAIRS 0xc003deccu
+#define LE_TRIM  130
+#define ITEM_TRIM 204
+#define T1_BASE  0xc0003d88u
+#endif
 #define TX_SET   ((void (*)(uint32_t, uint32_t))0xc00632c5u)               /* stock: TX frequency to the sub-MPU */
 
 #define TXCFG         ((volatile uint32_t *)0x80001F80u)                    /* ui.c publish_txcfg */
@@ -61,6 +76,7 @@ static void trim_write(trim_set_t *t)
     SET_WR(TRIM_ADDR, 4, t);
 }
 
+#ifndef D75
 static uint32_t fofs_seen;
 /* UI task (ui.c ur_update): take a new downlink measurement; store it when it moved by >= 50 Hz (flash wear;
    the measurement wanders by +-30 Hz) */
@@ -82,6 +98,7 @@ void trim_poll(void)
     }
 }
 
+#endif
 int32_t tx_trim_hz(void)
 {
     trim_set_t t;
@@ -90,6 +107,7 @@ int32_t tx_trim_hz(void)
     return t.learned == TRIM_NONE ? 0 : t.learned;
 }
 
+#ifndef D75
 static int digital_keyup(void)
 {
     uint32_t kind = TXCFG[1] & 0xFFu, cls = BAND_CLASS(DISP_SEL & 1u);
@@ -122,6 +140,7 @@ void tx_off(void)                               /* replaces bl c00c5898 @ 0xC00C
     if (tx_lamp) { tx_lamp = 0; LAMP_REQUEST(0, 0); }
 }
 
+#endif
 /* ---- menu item 204 "Digital TX Trim": list editor 130 ---- */
 uint32_t trim_get(void) { trim_set_t t; trim_read(&t); return t.sel & SEL_TRIM; }
 void trim_set(uint32_t v)
@@ -148,7 +167,9 @@ void hs_set(uint32_t v)
     trim_read(&t);
     t.sel = (uint8_t)((t.sel & SEL_TRIM) | (v == 1 ? SEL_SIMPLEX : 0u) | (v == 2 ? SEL_TERM : 0u));
     trim_write(&t);
+#ifndef D75
     mmdvm_term_update(v == 2);
+#endif
 }
 #define T1_HS 0x7100
 __attribute__((aligned(4))) const int16_t hs_opts[3] = { T1_HS, T1_HS + 1, T1_HS + 2 };
@@ -170,19 +191,26 @@ __asm__(
     "    .balign 4\n"
     "    .global le_desc\n"
     "le_desc:\n"
+#ifdef D75
+    "    .incbin \"" MENU_SRC "\", 0x43d84, 2900\n"       /* 145 x 20 B */
+    "    .byte 0, 41, 0, 0x5f\n"
+    "    .word trim_get, trim_set, 0, trim_opts\n"
+    "    .byte 0, 1, 0, 0x5f\n"                             /* DMR Duplex / DMR Simplex */
+#else
     "    .incbin \"" MENU_SRC "\", 0x3ed5c, 2600\n"
     "    .byte 0, 41, 0, 0x5f\n"
     "    .word trim_get, trim_set, 0, trim_opts\n"
     "    .byte 0, 2, 0, 0x5f\n"
+#endif
     "    .word hs_get, hs_set, 0, hs_opts\n"
     "    .text\n");
 
 /* item -> list editor (replaces c003dea0): stock {u16 item, u16 editor} pairs at 0xC003DECC, 0xFFFF end, else 0 */
 uint32_t le_lookup(uint32_t item)
 {
-    const volatile uint16_t *p = (const volatile uint16_t *)0xc003deccu;
-    if (item == 204) return 130;
-    if (item == 205) return 131;
+    const volatile uint16_t *p = (const volatile uint16_t *)LE_PAIRS;
+    if (item == ITEM_TRIM) return LE_TRIM;
+    if (item == ITEM_TRIM + 1) return LE_TRIM + 1;
     for (; p[0] != 0xFFFFu; p += 2)
         if (p[0] == item) return p[1] & 0xFFu;
     return 0;
@@ -211,7 +239,7 @@ void t1_text(char *dst, int idx)
         return;
     }
     if (idx < T1_OURS || idx >= T1_OURS + TRIM_NOPT) {
-        MEMCPY(dst, (const char *)0xc0003d88u + idx * 40 + (LANG() == 1 ? 20 : 0), 20);
+        MEMCPY(dst, (const char *)T1_BASE + idx * 40 + (LANG() == 1 ? 20 : 0), 20);
         return;
     }
     if (idx == T1_OURS) {

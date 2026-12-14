@@ -14,10 +14,17 @@
  */
 #include <stdint.h>
 
+#ifdef D75                                 /* TH-D75 V1.03: re/d75_arm_notes.md "Menu items" */
+#define SET_RD   ((int (*)(uint32_t, uint32_t, void *))0xc0011611u)
+#define SET_WR   ((int (*)(uint32_t, uint32_t, const void *))0xc00116c7u)
+#define MEMCPY   ((void (*)(void *, const void *, uint32_t))0xc00113cbu)
+#define LANG     ((int (*)(void))0xc0010ad9u)
+#else
 #define SET_RD   ((int (*)(uint32_t, uint32_t, void *))0xc0010825u)        /* addr, len, dst */
 #define SET_WR   ((int (*)(uint32_t, uint32_t, const void *))0xc00108dbu)  /* addr, len, src; posts the flash save */
 #define MEMCPY   ((void (*)(void *, const void *, uint32_t))0xc00105dfu)
 #define LANG     ((int (*)(void))0xc000fd59u)                              /* 1 = Japanese */
+#endif
 #define DMRID_ADDR 0x10F0u
 #define DMRID_MAX  16777215u
 
@@ -25,6 +32,29 @@
 #ifndef MENU_SRC
 #error "MENU_SRC: firmware image to copy the stock item table from"
 #endif
+#ifdef D75
+/* D75: 221 stock items at 0xC014C1A8, ours are 221..225 (menu numbers 993..997 as on the D74). Row formatters:
+   kind 3 0xC014D3D1, kind 0 0xC014D3B1 (the ones the stock items of those kinds use). No P25 NAC item yet: the
+   text-editor table has three empty slots (51..53), a fourth needs the table relocated. */
+__asm__(
+    "    .section .rodata.menu_items, \"a\"\n"
+    "    .balign 4\n"
+    "    .global menu_items\n"
+    "menu_items:\n"
+    "    .incbin \"" MENU_SRC "\", 0x14c1a8, 3536\n"     /* 221 x 16 B */
+    "    .hword 0x7F01\n    .byte 3, 0, 0, 0\n    .hword 0\n    .word 0\n    .word 0xc014d3d1\n"   /* 221 DMR ID */
+    "    .hword 0x7F02\n    .byte 3, 0, 0, 0\n    .hword 0\n    .word 0\n    .word 0xc014d3d1\n"   /* 222 NXDN ID */
+    "    .hword 0x7F03\n    .byte 3, 0, 0, 0\n    .hword 0\n    .word 0\n    .word 0xc014d3d1\n"   /* 223 Pager RIC */
+    "    .hword 0x7F04\n    .byte 0, 0, 0, 0\n    .hword 0\n    .word 0\n    .word 0xc014d3b1\n"   /* 224 Digital TX Trim */
+    "    .hword 0x7F05\n    .byte 0, 0, 0, 0\n    .hword 0\n    .word 0\n    .word 0xc014d3b1\n"   /* 225 DMR Hotspot */
+    "    .text\n");
+__attribute__((aligned(4))) const uint16_t str_map[] = { 168, 1, 62, 8, 96, 15, 98, 16, 101, 11, 118, 17, 119, 18, 122, 19,
+                             108, 27, 110, 28, 113, 29,          /* stock pairs at 0xC0068AF8 */
+                             221, 51, 222, 52, 223, 53, 0xFFFF, 0 };
+#define EMPTY_KEYS ((const void *)0xc014fe28u)
+#define EMPTY_CS { (const char *)0xc0150ef8u, 0, 0 }
+#define ED_FIRST 51
+#else
 __asm__(
     "    .section .rodata.menu_items, \"a\"\n"
     "    .balign 4\n"
@@ -75,14 +105,16 @@ __asm__(
 /* text-editor item -> descriptor id map (stock pairs at 0xc005e614 + ours), 0xFFFF terminated */
 __attribute__((aligned(4))) const uint16_t str_map[] = { 153, 1, 61, 8, 95, 15, 97, 16, 100, 11, 108, 17, 109, 18, 112, 19,
                              201, 41, 202, 42, 203, 43, 206, 47, 0xFFFF, 0 };
+#define EMPTY_KEYS ((const void *)0xc011ea70u)
+#define EMPTY_CS { (const char *)0xc011f87cu, 0, 0 }
+#define ED_FIRST 41
+#endif
 
 /* digits-only key map (11 keys x 19 B multi-tap lists: keys 0..9, then the extra key) and
    character set (page 1 = the one stock uses for ASCII) */
 static const char dig_keys[11][19] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "" };
-#define EMPTY_KEYS ((const void *)0xc011ea70u)
 const void *const dig_cs1[6] = { EMPTY_KEYS, dig_keys, EMPTY_KEYS, EMPTY_KEYS, EMPTY_KEYS, EMPTY_KEYS };
 typedef struct { const char *chars; uint16_t count, first; } cs_page_t;
-#define EMPTY_CS { (const char *)0xc011f87cu, 0, 0 }
 const cs_page_t dig_cs2[6] = { EMPTY_CS, { "0123456789", 10, '0' }, EMPTY_CS, EMPTY_CS, EMPTY_CS, EMPTY_CS };
 /* hex: keys 2 / 3 multi-tap to A-C / D-F (as on the stock callsign keypad) */
 static const char hex_keys[11][19] = { "0", "1", "2ABC", "3DEF", "4", "5", "6", "7", "8", "9", "" };
@@ -237,7 +269,11 @@ void ric_set(const char *buf)
 }
 
 /* ---- label getter hook (0xC0000238: ldr r3,[pc,#0]; bx r3; .word t0_label|1) ---- */
+#ifdef D75
+static const char t0_ext[7][20] = { "DMR", "DMR ID", "NXDN ID", "Pager RIC", "Digital TX Trim", "DMR Hotspot", "" };
+#else
 static const char t0_ext[7][20] = { "DMR", "DMR ID", "NXDN ID", "Pager RIC", "Digital TX Trim", "Hotspot / Terminal", "P25 NAC" };
+#endif
 void t0_label(char *dst, int idx)
 {
     const char *s = (idx >= 0x7F00 && idx < 0x7F07) ? t0_ext[idx - 0x7F00]
@@ -250,13 +286,19 @@ void t0_label(char *dst, int idx)
  * cycles inside its list in the same cell). Our lists are single digits, so "33" would stay "3".
  * State 3 (stock: set after a character was chosen with the dial) makes the next key advance first.
  * Installed by retargeting the only call, bl @ 0xc005eba2. */
+#ifdef D75
+#define ED_STATE  ((volatile uint8_t *)0xc2214bb2u)
+#define ED_BUF    ((volatile char *)0xc23e1e68u)
+#define ED_KEY    ((int (*)(uint32_t, uint32_t))0xc0069b7du)
+#else
 #define ED_STATE  ((volatile uint8_t *)0xc2214c1au)          /* [0] editor id, [1] entry state, [3] cursor */
 #define ED_BUF    ((volatile char *)0xc235a8dcu)            /* editor characters */
 #define ED_KEY    ((int (*)(uint32_t, uint32_t))0xc005f5c9u)
+#endif
 int ed_key(uint32_t key, uint32_t arg)
 {
     int r = ED_KEY(key, arg);
-    if (ED_STATE[0] >= 41 && ED_STATE[0] <= 43 && ED_STATE[1] == 2) ED_STATE[1] = 3;
+    if (ED_STATE[0] >= ED_FIRST && ED_STATE[0] <= ED_FIRST + 2 && ED_STATE[1] == 2) ED_STATE[1] = 3;
     if (ED_STATE[0] == 47 && ED_STATE[1] == 2) {             /* hex: only keys 2 / 3 multi-tap (2ABC, 3DEF) */
         char c = ED_BUF[ED_STATE[3]];
         if (!(c == '2' || c == '3' || (c >= 'A' && c <= 'F'))) ED_STATE[1] = 3;
@@ -267,6 +309,7 @@ int ed_key(uint32_t key, uint32_t arg)
 /* ---- text-editor descriptors: the stock table (0xC0060240, 47 x 20 B) relocated with slot 47 appended ----
    {u8 maxlen, u8 jpflag, u8 jp2, u8 0, get(buf), set(buf), keymap pages, charset pages}. Slots 41..43 were empty in
    stock (DMR ID, NXDN ID, Pager RIC); 47 = P25 NAC. 9 literal references and one adr are repointed (Makefile). */
+#ifndef D75                                /* D75: slots 51..53 are filled in place (Makefile), no relocation */
 __asm__(
     "    .section .rodata.ed_desc, \"a\"\n"
     "    .balign 4\n"
@@ -283,3 +326,4 @@ __asm__(
     "    .byte 4, 0x7f, 0x7f, 0\n"
     "    .word nac_get, nac_set, hex_cs1, hex_cs2\n"         /* 47 */
     "    .text\n");
+#endif

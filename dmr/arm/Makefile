@@ -129,9 +129,33 @@ debugimage: image debugcat.elf
 # Handler-table entry 0xC0140394 (DSP-message handler 0xC00D37E1) -> dmr_dsp_handler. See re/d75_arm_notes.md.
 D75_BASE ?= ../../build/d75_fw_gmread.bin
 D75_OUT  ?= ../../build/d75_fw_cid.bin
+D75_STOCK ?= ../../re/archive_fw/d75_v103/seg/FIRMWARE_0x00200000.bin
+# Menu items 221..225 = 993 DMR ID, 994 NXDN ID, 995 Pager RIC, 996 Digital TX Trim, 997 DMR Hotspot (menu.c, trim.c):
+#  item table 0xC014C1A8 relocated (6 literals, 2 adr -> ldr through the old table's first word), count bounds
+#  221 -> 226, System subgroup 3 -> 8 items; text-editor map via a literal; text-editor slots 51..53 filled in place;
+#  label getter, item -> list-editor lookup and option-text getter hooked; list-editor table relocated (5 literals,
+#  1 adr); editor key call retargeted. Sites and old values checked against the stock image, see re/d75_arm_notes.md.
+D75_MENU = $(foreach a,c0043d7c c0069704 c00741d4 c00976d4 c014ba4c c014bf9c,--word $(a)=menu_items:c014c1a8) \
+	--half c014c160=4911:a111 --half c014c188=4807:a007 --word c014c1a8=menu_items:00050039 \
+	--half c014c176=2de2:2ddd --half c014bda8=2de2:2ddd --half c014bdae=22e1:22dc --half c017d7e8=0008:0003 \
+	--half c0068adc=4b06:a306 --word c0068af8=str_map:000100a8 \
+	--half c006ac04=7f08:7f00 --ptr c006ac08=dmrid_get:00000000 --ptr c006ac0c=dmrid_set:00000000 \
+	--word c006ac10=dig_cs1:00000000 --word c006ac14=dig_cs2:00000000 \
+	--half c006ac18=7f05:7f00 --ptr c006ac1c=nxdnid_get:00000000 --ptr c006ac20=nxdnid_set:00000000 \
+	--word c006ac24=dig_cs1:00000000 --word c006ac28=dig_cs2:00000000 \
+	--half c006ac2c=7f07:7f00 --ptr c006ac30=ric_get:00000000 --ptr c006ac34=ric_set:00000000 \
+	--word c006ac38=dig_cs1:00000000 --word c006ac3c=dig_cs2:00000000 \
+	--half c0000238=4b00:b538 --half c000023a=4718:0004 --ptr c000023c=t0_label:f010000d \
+	--bl c006911a=ed_key:c0069b7c \
+	--half c0042c9c=4b00:b430 --half c0042c9e=4718:0001 --ptr c0042ca0=le_lookup:00102200 \
+	--half c000409c=4b00:b538 --half c000409e=4718:0004 --ptr c00040a0=t1_text:f00c000d \
+	$(foreach a,c0042f4c c00431f0 c00435c4 c00437b8 c0043c6c,--word $(a)=le_desc:c0043d84) \
+	--half c0043d18=481a:a01a --word c0043d84=le_desc:5f000700
 d75:
 	$(CC) $(CFLAGS) -DD75 -c callerid.c -o callerid_d75.o
-	$(CC) -mcpu=arm926ej-s -mthumb -nostdlib -T link_d75.ld -Wl,--no-warn-rwx-segments -o callerid_d75.elf callerid_d75.o -lgcc
+	$(CC) $(CFLAGS) -DD75 '-DMENU_SRC="$(D75_STOCK)"' -c menu.c -o menu_d75.o
+	$(CC) $(CFLAGS) -DD75 '-DMENU_SRC="$(D75_STOCK)"' -c trim.c -o trim_d75.o
+	$(CC) -mcpu=arm926ej-s -mthumb -nostdlib -T link_d75.ld -Wl,--no-warn-rwx-segments -o callerid_d75.elf callerid_d75.o menu_d75.o trim_d75.o -lgcc
 	python3 ../../tools/arm_patch.py $(D75_BASE) callerid_d75.elf $(D75_OUT) --ptr c0140394=dmr_dsp_handler:c00d37e1 \
-	    --bl c00d6540=tx_freq:c006dda4
+	    --bl c00d6540=tx_freq:c006dda4 $(D75_MENU)
 .PHONY: d75
