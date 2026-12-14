@@ -416,3 +416,26 @@ python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin b
 - PC side: `tools/thd75mem.py --regions poke ADDR HEX` and `rxmode A B` (writes RXCFG, magic last). This sets
   per-band RX modes, and the other config words, before any ARM port exists.
 - Image `rx8_gmread2.KEX` = `rx8` DSP plus this reader. Not flashed, so the poke is untested on the radio.
+
+## Image `rx8_gmread2` on hardware
+
+- Squelch gate works: band B squelched gives "blocks skipped" rising on both bands and a hook load of 7.0k to
+  7.4k cycles per block (was 92k). Opens with the stock squelch, DMR decodes as before.
+- Poke works: `thd75mem.py --regions rxmode dstar dmr` shows up in the DSP status ("A D-STAR, B DMR") within a
+  few seconds. RXCFG is lost at power-off.
+- DMR call, single band B, auto mode: mean 75k, worst block 120k to 147k, vocoder underruns 78 of 3690 frames.
+  User hears snap and crackle.
+- Same call, band B DMR-only: mean 58k to 66k (front end 35k, voice 22k to 33k), worst block 100k to 138k.
+  Speaker mutes between transmissions work (3 in 60 s).
+- For comparison the D74 runs 80k to 92k worst during voice (PLAN.md "Profile v3"). D75 stages are about 1.3 to
+  1.5 times slower: vocoder decode stage 60k to 76k (D74 40k to 46k), burst decode 57k (44k), front end 35k per
+  band with only the sample loop in L2 (28k). Not explained yet. To check: cache configuration (L1PCFG, L1DCFG,
+  MAR194) and whether stock interrupts inflate the cycle counts.
+- One reboot 8 s after the first `rxmode`: most likely my own doing. A background job of mine issued a GM read
+  while another process was using the serial port, so the two command streams interleaved. The reader does not
+  validate addresses, and a garbled command can make the ARM read an unmapped address. A repeat of the same
+  `rxmode` with nothing else on the port ran 60 s without a reboot. Rule: one process on the serial port.
+- Unused L2 seen through the stack fill pattern (0xBEBEBEBE), after about 20 minutes of receive only:
+  0x1183665C to 0x11837D74 (5.9 KB of one task stack), 0x1183D610 to 0x1183DF10 (2.3 KB of the main stack), and
+  600 to 900 bytes in each of five 1 KB stacks from 0x11837E5C. Possible extra L2 for hot code, but only after
+  the high-water marks are checked in transmit and the other modes.
