@@ -250,3 +250,14 @@ Image `u2` on hardware (ARM 0xA8DA), repeater channel on band A, single-band dis
   that does not hear the radio.
 - Open: what the DSP took for a downlink (`cach_new` on band 0) with both bands on one frequency. Not reproduced
   under observation yet. The permit beep itself is still unheard on the D75.
+
+Correction (same day): the permits on the repeater channel were real, not false.
+
+- Band A decoded 295 base-station data syncs and 0 voice syncs since power-on. The two patterns are inverses, so
+  noise would give both. The user sees the busy LED come on after an accepted attempt. The IC-9700 does not hear
+  this repeater at all, which is why its recording was empty.
+- The uplink is marginal: 6 permits in 62 re-key attempts. A 60 s capture of two `/1` walks had no permit, so the
+  slot is not the cause.
+- Open: the permit beep was requested 6 times and never heard. The deny beep is heard. Suspect: the 50 ms tone is
+  cut by the re-key 200 ms after the request (`WALK_BEEP_MS`), if the D75's speaker amplifier takes longer to
+  come up than the D74's ~30 ms.
