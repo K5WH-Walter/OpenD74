@@ -29,25 +29,50 @@
  */
 #include <stdint.h>
 
+#ifdef D75                                 /* TH-D75 V1.03: re/d75_arm_notes.md "Repeater walk" */
+#define SM1          (*(volatile uint16_t *)0xC23E455Au)        /* slot 1: 2 idle, 8 / 9 prepare, 10 TX live, 13 TX off */
+#define SM0          (*(volatile uint16_t *)0xC23E4558u)        /* slot 0: 6 = RX ready, 2 while transmitting */
+#define RX_READY(sm) ((sm) == 2 && SM0 == 6)                    /* the D75 receives on slot 0 */
+#define PTT_STATE(b) (*(volatile uint8_t  *)(0xC23E511Cu + (b) * 8u + 4u))
+#define DV_SUB(b)    (*(volatile uint16_t *)(0xC23E517Cu + (b) * 8u))
+#define PTT_BAND     ((uint32_t (*)(void))0xC00C1275u)
+#else
 #define SM1          (*(volatile uint16_t *)0xC235CB12u)        /* DSP-control state, slot 1 (10 = TX live) */
+#define RX_READY(sm) ((sm) == 5 || (sm) == 6)
 #define PTT_STATE(b) (*(volatile uint8_t  *)(0xC235D6B4u + (b) * 8u + 4u))   /* radio: 2 = TX on */
 #define DV_SUB(b)    (*(volatile uint16_t *)(0xC235D714u + (b) * 8u))        /* radio DV: 3 = TX, 4 = ending */
 #define PTT_BAND     ((uint32_t (*)(void))0xC00AAA7Fu)
+#endif
 /* the PTT button: GP0[7], 0 = pressed (GPIO banks 0/1 IN_DATA; measured 12/2026). Not GP0[15] (follows the TX
    state), not the key flow's record (it also holds our injected states) */
 #define GPIO01_IN    (*(volatile uint32_t *)0x01E26020u)
+#ifdef D75
+#define KEY_FLOW     ((int (*)(void *))0xC00AF023u)              /* instruction-identical to the D74's, same key table */
+#else
 #define KEY_FLOW     ((int (*)(void *))0xC0098587u)              /* stock key flow control: dedupe, ack, -> UI */
+#endif
 
 #define WALK_ST    ((volatile uint32_t *)0x80001FF0u)            /* status for the DSP (hook.c WALK_ADDR) */
 #define WALK_MAGIC 0x4B4C4157u
 #define BEEP_SEQ   (*(volatile uint32_t *)0x80001FFCu)           /* tone-on count | tone-off count << 16 (hook.c) */
 
+#ifdef D75
+#define MSG_ALLOC_W  ((int (*)(uint32_t, uint32_t, void **))0xc001ec1bu)
+#define MSG_SEND_W   ((void (*)(uint32_t, void *))0xc001eaedu)
+#define MSG_DONE     ((void (*)(void))0xc001d3a9u)
+#else
 #define MSG_ALLOC_W  ((int (*)(uint32_t, uint32_t, void **))0xc001c613u)   /* pool, size, &msg (waits) */
 #define MSG_SEND_W   ((void (*)(uint32_t, void *))0xc001c4e5u)
 #define MSG_DONE     ((void (*)(void))0xc001ada1u)
+#endif
 typedef uint64_t (*handler_t)(uint32_t, uint32_t, uint32_t, uint32_t);
+#ifdef D75
+#define H_TONE_ON  ((handler_t)0xc00d3839u)
+#define H_TONE_OFF ((handler_t)0xc00d384bu)
+#else
 #define H_TONE_ON  ((handler_t)0xc00c2d21u)                      /* 0xf30001: tone list -> 0x80000480, DSP tone on */
 #define H_TONE_OFF ((handler_t)0xc00c2d33u)                      /* 0xf30101: DSP tone off */
+#endif
 
 /* stock beep ids (table 0xC0147E78): 0x2b = 50 ms 1397 Hz, 0x21 = 880 Hz short-long-short; neither is tied to a
    beep setting */
@@ -118,7 +143,7 @@ void walk_msg(const volatile uint8_t *d)
         if (held && tx && sm == 10 && !our_drop) { our_drop = 1; inject_ptt(0); walk_cnt += 1u; }
         break;
     case 2:                                                      /* KEY */
-        if (held && idle && (sm == 5 || sm == 6) && !rekey_pending) { rekey_pending = 1; inject_ptt(1); walk_cnt += 1u << 8; }
+        if (held && idle && RX_READY(sm) && !rekey_pending) { rekey_pending = 1; inject_ptt(1); walk_cnt += 1u << 8; }
         break;
     case 3:                                                      /* PERMIT */
         if (held) stock_beep(walk_beep_permit);

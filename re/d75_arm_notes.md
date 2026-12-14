@@ -162,3 +162,35 @@ image is unchanged.
   uses the UR call's mode, FM uses the memory name.
 - The repeater walk (`walk.c`, menu 997 Duplex) is not ported: it injects PTT key events and reads the PTT
   GPIO pin, both to be re-derived for the D75 and tested against a real repeater.
+
+## Repeater walk (menu 997 Duplex), ported 2026-12-14
+
+Measured with the reader (region D = 0x01E00000) during six D-STAR key-ups, 8251 samples in 40 s
+(`backups/d75/ptt_watch_1.pkl`):
+
+- PTT button: GP0[7] (GPIO IN_DATA01 0x01E26020 bit 7), 0 = pressed. Same pin as the D74. It goes high 70 to 80 ms
+  before the transmit state ends. GP0[15] follows the TX state, not the button.
+- `PTT_STATE(b)` 0xC23E511C + b*8 + 4: 0 idle, 1 requested (~40 ms), 2 TX on, 3 release posted (~50 ms). Same values
+  as the D74.
+- `DV_SUB(b)` 0xC23E517C + b*8: 3 = TX, 4 = ending (~80 ms), 0 idle. Same as the D74.
+- DSP-control state words at 0xC23E4558: slot 0 is 6 in receive (4 for an instant now and then) and 2 during TX.
+  Slot 1 (0xC23E455A) is 2 in receive and runs 8, 9, 10 (TX live), 13 during a key-up. The D74 walk's re-key test
+  "slot 1 is 5 or 6" never holds here, so the D75 uses "slot 1 == 2 and slot 0 == 6" (`RX_READY`).
+- `PTT_BAND` 0xC00C1274 is instruction-identical to the D74's (base 0xC23E53AC). It returned 1 while the state
+  tables changed at index 1.
+
+From the images (static):
+
+- Key flow 0xC00AF022: instruction-identical to D74 0xC0098586, same event literal 0x00C00503, same key table
+  (entry 0x19 = 0).
+- Message calls: alloc 0xC001EC1A, send 0xC001EAEC, done 0xC001D3A8 (same instruction sequences as the D74's).
+- Tone handlers: table entries 0xC0140480 / 84 hold 0xC00D3839 / 0xC00D384B. Wrapped by `beep_on` / `beep_off`.
+- Beep table: D74 0xC0147E78, D75 0xC01760D0, 12-byte entries. 44 of the first 48 entries are identical, including
+  0x21 (deny) and 0x2B (permit).
+
+Open:
+
+- `TX_DL_OFS` (216 symbols, the slot alignment against a repeater downlink) was measured on the D74. It includes the
+  radio's receive and transmit latency, so it is unverified on the D75. Needs a base-station downlink to check.
+- The walk listens on the band that transmits. In dual-band display band A is stock only, so a Duplex key-up on
+  band A there can only end in the deny beep. Band B, or band A in single-band display, decodes DMR.
