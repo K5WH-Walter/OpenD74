@@ -104,5 +104,6 @@ D75_OUT  ?= ../../build/d75_fw_cid.bin
 d75:
 	$(CC) $(CFLAGS) -DD75 -c callerid.c -o callerid_d75.o
 	$(CC) -mcpu=arm926ej-s -mthumb -nostdlib -T link_d75.ld -Wl,--no-warn-rwx-segments -o callerid_d75.elf callerid_d75.o -lgcc
-	python3 ../../tools/arm_patch.py $(D75_BASE) callerid_d75.elf $(D75_OUT) --ptr c0140394=dmr_dsp_handler:c00d37e1
+	python3 ../../tools/arm_patch.py $(D75_BASE) callerid_d75.elf $(D75_OUT) --ptr c0140394=dmr_dsp_handler:c00d37e1 \
+	    --bl c00d6540=tx_freq:c006dda4
 .PHONY: d75

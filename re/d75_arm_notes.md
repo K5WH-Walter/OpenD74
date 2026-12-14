@@ -65,3 +65,13 @@ branch and literal offsets.
   no pop-up over an open menu, normal FM on a channel with another name. All good.
 - This is the first image where the radio does DMR receive by itself: ARM = reader + pop-up + RX mode
   publishing (`build/d75_fw_cid.bin`), DSP = `make d75-dsp` (`Dp1.01.00O10`).
+
+## TX frequency trim hook (image `cid4`, not flashed yet)
+
+- TX on: D74 0xC00C5610, D75 0xC00D651C. It loads hz = [r4], band = [r4 + 6] (r4 = 0xC23E5358) and calls the
+  set-TX-frequency wrapper: D74 `bl 0xC00632C4` at 0xC00C561E, D75 `bl 0xC006DDA4` at 0xC00D6540. The D75
+  wrapper calls 0xC00C3510(hz, band) and two more routines.
+- `tx_freq` in callerid.c replaces that BL and adds TXCAL[3] Hz (0x80001FAC, signed, limited to +-2000) on a
+  digital key-up: TXCFG present with kind 1..4 and the PTT band (`DISP_SEL`) in DV or DR.
+- Not checked: that `DISP_SEL` is the PTT band on the D75, and how finely the D75 synthesizer follows the Hz
+  value. Both show in an off-air measurement.

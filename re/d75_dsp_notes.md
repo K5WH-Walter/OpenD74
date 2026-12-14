@@ -511,3 +511,11 @@ python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin b
 - Image `tx2`: D75 default factor 2.57, and a runtime calibration block TXCAL at 0x80001FA0
   ("TXCL", k x 1000, dc x 1000) read with TXCFG at each key-up. dc is a fraction of the stock GMSK peak and
   shifts the carrier: +1423 Hz needs about +1.88.
+
+## Image `tx2` measured off air
+
+- Deviation with factor 2.57: 1944 Hz outer. Correct.
+- DC term 0.834 (2186 units, aimed at +630 Hz): no lasting shift. The carrier starts near -330 Hz and settles to
+  -630 Hz within about a second, so the modulator path is AC-coupled for this purpose. A carrier shift has to
+  come from the synthesizer, as on the D74.
+- Hotspot after RXOffset = TXOffset = -800 in pi-star: centre +50 to +67 Hz (was +791), deviation 1810 to 1825.

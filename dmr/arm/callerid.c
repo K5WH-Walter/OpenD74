@@ -153,6 +153,25 @@ static void publish_rxcfg(void)
 }
 #endif
 
+#ifdef D75
+/* Digital TX frequency trim, the D74's trim.c tx_freq without the menu: TX on (0xC00D651C) passes the TX frequency
+ * to 0xC006DDA4(hz, band); the BL at 0xC00D6540 comes here. A digital key-up (TXCFG kind 1..4 on a DV/DR PTT
+ * band) is moved by TXCAL[3] Hz (tools/thd75mem.py poke; the DSP reads the same block for deviation). A DC
+ * offset in the modulator cannot do this: the path is AC-coupled and the shift decays in about a second. */
+#define TX_SET   ((void (*)(uint32_t, uint32_t))0xc006dda5u)
+#define TXCFG    ((volatile uint32_t *)0x80001F80u)
+#define TXCAL    ((volatile uint32_t *)0x80001FA0u)
+void tx_freq(uint32_t hz, uint32_t band)
+{
+    uint32_t kind = TXCFG[1] & 0xFFu, cls = BAND_CLASS(DISP_SEL & 1u);
+    int32_t t = 0;
+    if (TXCFG[0] == 0x54524D44u && kind >= 1 && kind <= 4 && (cls == 2 || cls == 3) && TXCAL[0] == 0x4C435854u)
+        t = (int32_t)TXCAL[3];
+    if (t < -2000 || t > 2000) t = 0;
+    TX_SET((uint32_t)((int32_t)hz + t), band);
+}
+#endif
+
 static char *put_dec(char *p, uint32_t v)
 {
     char t[10];
