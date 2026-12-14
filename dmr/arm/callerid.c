@@ -231,6 +231,13 @@ static void setw_poll(void)
 {
     uint8_t buf[16];
     uint32_t a, n, i;
+    if (SETW[0] == 0x50454542u) {              /* "BEEP", id: development probe, stock beep by id (walk.c) */
+        void walk_test_beep(uint32_t id);
+        uint32_t id = SETW[1];
+        SETW[0] = 0;
+        walk_test_beep(id);
+        return;
+    }
     if (SETW[0] != 0x57544553u) return;
     a = SETW[1]; n = SETW[2];
     if (a >= 0x10E4u && n <= 16u && a + n <= 0x1100u) {

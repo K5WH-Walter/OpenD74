@@ -111,6 +111,10 @@ static void stock_beep(uint8_t id)
     MSG_SEND_W(0xD, b); MSG_DONE();
 }
 
+#ifdef D75
+void walk_test_beep(uint32_t id) { stock_beep((uint8_t)id); }   /* callerid.c setw_poll, development probe */
+#endif
+
 /* DSP-control task handlers 151 / 152 (wrapped): count stock beeps for the DSP */
 uint64_t beep_on(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
 {
