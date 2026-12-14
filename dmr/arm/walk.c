@@ -32,16 +32,21 @@
 #ifdef D75                                 /* TH-D75 V1.03: re/d75_arm_notes.md "Repeater walk" */
 #define SM1          (*(volatile uint16_t *)0xC23E455Au)        /* slot 1: 2 idle, 8 / 9 prepare, 10 TX live, 13 TX off */
 #define SM0          (*(volatile uint16_t *)0xC23E4558u)        /* slot 0: 6 = RX ready, 2 while transmitting */
-#define RX_READY(sm) ((sm) == 2 && SM0 == 6)                    /* the D75 receives on slot 0 */
+#define RX_READY(sm) (((sm) == 2 && SM0 == 6) || (sm) == 6)     /* receive: band A on slot 0, band B on slot 1 */
 #define PTT_STATE(b) (*(volatile uint8_t  *)(0xC23E511Cu + (b) * 8u + 4u))
 #define DV_SUB(b)    (*(volatile uint16_t *)(0xC23E517Cu + (b) * 8u))
-#define PTT_BAND     ((uint32_t (*)(void))0xC00C1275u)
+/* The state tables are indexed 1 (band A) and 2 (band B) here, and the stock getter 0xC00C1274 is no band number
+   (2 in receive on B, 1 while B transmits): take the entry that is active, else the selected band's. */
+#define DISP_SEL     (*(volatile uint8_t *)0xC23E5E7Eu)
+#define PTT_ACT(i)   (PTT_STATE(i) || DV_SUB(i) >= 3)
+#define WALK_BAND()  (PTT_ACT(2) ? 2u : PTT_ACT(1) ? 1u : (DISP_SEL & 1u) + 1u)
 #else
 #define SM1          (*(volatile uint16_t *)0xC235CB12u)        /* DSP-control state, slot 1 (10 = TX live) */
 #define RX_READY(sm) ((sm) == 5 || (sm) == 6)
 #define PTT_STATE(b) (*(volatile uint8_t  *)(0xC235D6B4u + (b) * 8u + 4u))   /* radio: 2 = TX on */
 #define DV_SUB(b)    (*(volatile uint16_t *)(0xC235D714u + (b) * 8u))        /* radio DV: 3 = TX, 4 = ending */
 #define PTT_BAND     ((uint32_t (*)(void))0xC00AAA7Fu)
+#define WALK_BAND()  (PTT_BAND() & 1u)
 #endif
 /* the PTT button: GP0[7], 0 = pressed (GPIO banks 0/1 IN_DATA; measured 12/2026). Not GP0[15] (follows the TX
    state), not the key flow's record (it also holds our injected states) */
@@ -130,7 +135,7 @@ uint64_t beep_off(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
 
 static void publish(void)
 {
-    uint32_t b = PTT_BAND() & 1u;
+    uint32_t b = WALK_BAND();
 #ifdef D75
     /* walk_msg clears our_drop only when a walk request arrives in receive. PTT let go right after a drop ends the
        walk with no further request, and every later drop was then refused (seen on the radio: 612 requests, 1
@@ -146,7 +151,7 @@ static void publish(void)
 /* DSP request (cmd 0x60), DSP-control task */
 void walk_msg(const volatile uint8_t *d)
 {
-    uint32_t b = PTT_BAND() & 1u;
+    uint32_t b = WALK_BAND();
     int held = phys_held();
     int tx = PTT_STATE(b) == 2 && DV_SUB(b) == 3;                 /* the radio is transmitting */
     int idle = PTT_STATE(b) == 0 && DV_SUB(b) < 3;                /* back in receive */

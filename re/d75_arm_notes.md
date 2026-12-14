@@ -284,3 +284,19 @@ Permit beep, cause found with the beep probe (image `u5`, `"BEEP", id` in the SE
   plays 0x2B, so the D75 firmware treats class 0 differently.
 - Fix: `walk_beep_permit` = 0x11 on the D75. The earlier theories (re-key cutting the tone, request during the
   TX-off transition, DV receive state) were wrong, and the permit-timing change built on them is reverted.
+
+Band B (2026-12-14, image `u6`, reader watches):
+
+- Permit beep 0x11: heard on band A. With 0x11 the tone generator starts 40 ms after the request and ends about
+  120 ms before the re-key.
+- The walk never dropped on band B: the state tables are indexed by band + 1 on the D75. Band A transmitting
+  changes `PTT_STATE[1]` / `DV_SUB[1]`, band B `PTT_STATE[2]` / `DV_SUB[2]` (three key-ups on B). The first PTT
+  watch only had band A, where "getter & 1" happened to give 1.
+- The getter 0xC00C1274 is not a band number: with B selected it reads 2 in receive and 1 while B transmits.
+- DSP-control states with band B selected: receive (2, 6, 2, 20), so slot 1 is 6 in receive and slot 0 is 2.
+  Transmit still runs on slot 1 (9, 10, 13). With band A selected receive is (6, 2, ...).
+- Fix in walk.c: `WALK_BAND()` picks the active entry (2, then 1), else the selected band's. `RX_READY` accepts
+  slot 1 == 6.
+- Both bands can be DV on the D75 (band class 3 on both).
+- A band in VFO has no memory name, so it transmits colour code 1 (the `CCn` tag needs a memory channel).
+- User: key beeps sound clipped with band B selected, normal on A. Not looked at yet.
