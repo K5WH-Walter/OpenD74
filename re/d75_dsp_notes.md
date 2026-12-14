@@ -566,3 +566,9 @@ Differs or is now settled:
 - 0xC20A0000 and up: canary check done, see above.
 - New from their notes and not used yet: the D-STAR decoder branch `[b0] b` at 0x1180D3AC to 0x118099A0 with
   band A state 0x1182E8F8, and the TX branch sites 0x118140CC / 0x118140D0.
+
+## Merged image `m1` on hardware
+
+- User regression pass, all good: FM receive in dual band, DMR receive with caller ID, stock D-STAR key-up,
+  parrot call from UR = `PC9990` with the stored ID and trim. So the new memory regions (stacks and Codec2
+  arena above the window, hook state at 0xC2020000) hold up in receive and transmit.
