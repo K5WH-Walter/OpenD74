@@ -76,7 +76,12 @@ typedef uint64_t (*handler_t)(uint32_t, uint32_t, uint32_t, uint32_t);
 
 /* stock beep ids (table 0xC0147E78): 0x2b = 50 ms 1397 Hz, 0x21 = 880 Hz short-long-short; neither is tied to a
    beep setting */
+#ifdef D75                                 /* 0x2b never starts a tone here (its class byte is 0); 0x11 is the same
+                                              tone and also ignores the key-beep setting (both tried on the radio) */
+uint8_t walk_beep_permit = 0x11;
+#else
 uint8_t walk_beep_permit = 0x2b;
+#endif
 uint8_t walk_beep_deny = 0x21;
 
 static uint8_t our_drop, rekey_pending, rel_wait, rel_posted;

@@ -274,3 +274,13 @@ on the output (`captures/d75_u3_rptr_if.wav`, 120 s):
   permit beep is the only one requested while a DMR signal is present, where the hook mutes the stock audio and
   must re-create the tone itself (`beep_poll`, BEEP_SEQ, tone list 0x80000480). That path has not been shown to
   work on the D75. The deny beep plays through the stock path with no signal present.
+
+Permit beep, cause found with the beep probe (image `u5`, `"BEEP", id` in the SETW block, tone counter BEEP_SEQ):
+
+- Beep 0x2B never starts a tone on the D75 (2 of 2, idle radio). 0x11, 0x12 and 0x0F (all 50 ms 1397 Hz) do.
+- With key beep off: 0x11, 0x12 and 0x21 still play, 0x0F does not.
+- Beep table entries are {list pointer, u8 count, u8 flag, u8 ?, u8 class}. Flag 0x5F marks beeps that obey the
+  key-beep setting. Entry 0x2B has class 0, every entry that plays has 1..4. The D74 table has the same bytes and
+  plays 0x2B, so the D75 firmware treats class 0 differently.
+- Fix: `walk_beep_permit` = 0x11 on the D75. The earlier theories (re-key cutting the tone, request during the
+  TX-off transition, DV receive state) were wrong, and the permit-timing change built on them is reverted.
