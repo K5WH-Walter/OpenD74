@@ -654,3 +654,26 @@ timed cold (the other ran last) and warm, once every 2048 idle blocks. 127 runs,
   `.l2text`, 21.2 KB) plus the per-frame stages voc.o, ambe3600x2450.o, ecc.o, mbelib.o, mini_libc.o and ysf_rx.o.
   69.5 KB used, `__sh_end` 0x8001F080. Still in DDR: dmr_rx.o's burst decode (`.ddrtext`, 13.9 KB), k5, golay24,
   NXDN, P25, POCSAG, all transmit code.
+
+Image `sh1` (DSP `O1E`, hot code in shared RAM) on the radio, YSF reflector, 240 s (`captures/d75_sh1_ysf.wav`,
+1770 voice frames), against image `w5` (same code, all in DDR):
+
+| | w5 (DDR) | sh1 (shared RAM) |
+|---|---|---|
+| worst blocks | 105k to 124k | 80k to 112k |
+| mean during voice | 57k to 66k | 50k to 55k |
+| front end, mean | 27.4k | 23.9k |
+| FICH stage worst | 42.0k | 40.3k |
+| DCH stage worst | 59.1k | 55.3k |
+| voice stage worst | 29.9k | 27.0k |
+| vocoder decode stage worst | 56.3k | 53.0k |
+| vocoder setup stage worst | 26.4k | 17.2k |
+| idle | 7k to 9k | 6.4k |
+
+- Vocoder underruns 0, silent frames 2 of 1770.
+- The stages gained 5 to 8%, not the near-half of their cost predicted from the fetch benchmark. So a stage's cost
+  is not mostly code fetch: wrong model. Margin to the 139.2k budget went from 15k to 27k.
+- The worst blocks still pair a front end of 41k to 45k (mean 24k) with a YSF stage. The sync callback cannot be
+  the cause: it fires about 8 blocks after the frame is complete, and the stages are done within 4. Unexplained.
+  One candidate, not tested: the stage in the previous block evicts the front end's data from L1D, and the front
+  end pays to fetch it back from DDR.
