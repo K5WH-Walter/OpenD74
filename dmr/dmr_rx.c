@@ -541,6 +541,10 @@ void dmr_rx_process(dmr_rx_t *rx, const int16_t *x, int n)
                 if (rx->aux_trk[a] && (t - rx->aux_t[a]) > 6) {
                     rx->aux_trk[a] = 0;
                     rx->aux_cb[a](rx->aux_ctx[a], rx->aux_t[a], rx->aux_sign[a], rx->aux_best[a] * rx->aux_ien[a]);
+#ifdef FE_SPLIT                            /* D75: the callback (frame start, level fits) is ~20k cycles and lands
+                                              next to the previous frame's decode: no decode stage in this block */
+                    rx->busy = 1;
+#endif
                 }
             }
             if (rx->dmr_off) { rx->t = t + 1; continue; }
