@@ -201,3 +201,11 @@ Image `w1` on hardware (ARM 0xF1E3, DSP 0x7F7C), simplex hotspot, user report "a
 - 997 Duplex: one held PTT gives six short key-ups about a second apart, then the deny beep, then no transmit
   while PTT stays held. Release and press again restarts the sequence.
 - Not covered: the answered path (permit beep, phased re-key). Needs a base-station downlink.
+
+Image `w3` on hardware (ARM 0xEA95, DSP 0x735C `Dp1.01.00O16`), user report "seems good":
+
+- DMR colour code from a `CCn` tag in the memory name of the selected band (`name_cc`, urparse.h, host check
+  `dmr/test/cc_tag_check.c`). TXCFG mode bit 28 marks the code as explicit so `CC0` works (D75 DSP only). VFO: 1.
+- YSF UR target: transmit works through the hotspot (echo, and linked to a conference). First non-DMR transmit
+  on the D75. Receive has some crackling (not yet measured).
+- NXDN and P25 targets: not tested (hotspot modes off). DMR repeater: out of reach from the user's location.
