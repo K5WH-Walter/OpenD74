@@ -225,3 +225,17 @@ The D74's UI hooks at the D75's tables. All compared image to image:
 - Differences from the D74 build: callerid.c keeps publishing RXCFG / TXCFG (band A rule); posting is skipped
   unless `DISP_MODE` is 0 or 6; widget buffer 28 bytes; no pager pop-up; SD lookups and logs are stubs (no
   names, no LASTHEARD.CSV) until sdlook.c is ported; no clock call (only the logs use it).
+
+Image `u1` on hardware (ARM 0xE045, DSP 0x39CE `Dp1.01.00O19`): user "everything checks out" (screen lines in
+dual and single display, UR line, call line, menus, DV volume).
+
+Walk on a real repeater channel (DV memory with shift, 997 Duplex), read with the reader:
+
+- TXCFG mode 0x15020301 (private call, slot 2, explicit colour code 5, duplex), RXCFG DMR on both bands.
+- During the key-up the ARM's status word was 0x0A020300: PTT held, DV_SUB 3, PTT_STATE 2, slot-1 state 10. So
+  the shifted channel runs the same transmit states as simplex.
+- DSP: alignment mode 4 (walk), DROP requested 612 times over five key-ups. ARM: 1 drop, 0 re-keys.
+- Cause: `our_drop` stayed set. It is cleared only inside `walk_msg` when a request arrives while the radio is in
+  receive. If PTT is released after a drop and before the next request, the walk ends without one. Fixed for the
+  D75 by clearing it in `publish()` (every DSP message). The D74 code has the same hole (upstream candidate).
+- The DSP had decoded this repeater's downlink once on band A (`dl_ok` 1), so it is in range.

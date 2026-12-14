@@ -122,6 +122,12 @@ uint64_t beep_off(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
 static void publish(void)
 {
     uint32_t b = PTT_BAND() & 1u;
+#ifdef D75
+    /* walk_msg clears our_drop only when a walk request arrives in receive. PTT let go right after a drop ends the
+       walk with no further request, and every later drop was then refused (seen on the radio: 612 requests, 1
+       drop). Runs on every DSP message. The D74 code has the same hole. */
+    if (PTT_STATE(b) == 0 && DV_SUB(b) < 3) our_drop = 0;
+#endif
     WALK_ST[1] = (uint32_t)!phys_held() | (uint32_t)(DV_SUB(b) & 0xFFu) << 8 | (uint32_t)PTT_STATE(b) << 16
                | (uint32_t)(SM1 & 0xFFu) << 24;
     WALK_ST[2] = walk_cnt;
