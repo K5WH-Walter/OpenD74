@@ -577,10 +577,6 @@ void ui_m17(const volatile uint8_t *d)
 /* ---- POCSAG pages (DSP cmd 0x5E, 16-byte chunks; see dmr/dsp/hook.c pg_send) ---- */
 #ifdef D75                                 /* no pager pop-up on the D75 yet (POCSAG is the first feature to drop) */
 void ui_page(const volatile uint8_t *d) { (void)d; }
-/* ponytail: SD lookups and logs answer "not found" until sdlook.c is ported */
-int sd_tg_lookup(uint32_t id, const char **name) { (void)id; (void)name; return 0; }
-int sd_dmr_lookup(uint32_t id, const char **call, const char **name) { (void)id; (void)call; (void)name; return 0; }
-void sd_log_line(const char *s, unsigned n) { (void)s; (void)n; }
 #else
 void sd_page_line(const char *s, unsigned n);                           /* sdlook.c */
 uint32_t pager_ric(void);                                               /* menu.c: 995 Pager RIC, 0 = not set */

@@ -163,11 +163,13 @@ D75_UI = --word c016cd30=strip_a:00000000 --word c016cd50=strip_b:00000000 \
 d75:
 	$(CC) $(CFLAGS) -DD75 -DUI_LINES -c callerid.c -o callerid_d75.o
 	$(CC) $(CFLAGS) -DD75 -c ui.c -o ui_d75.o
+	$(CC) $(CFLAGS) -DD75 -c sdlook.c -o sdlook_d75.o
 	$(CC) $(CFLAGS) -DD75 '-DMENU_SRC="$(D75_STOCK)"' -c menu.c -o menu_d75.o
 	$(CC) $(CFLAGS) -DD75 '-DMENU_SRC="$(D75_STOCK)"' -c trim.c -o trim_d75.o
 	$(CC) $(CFLAGS) -DD75 -c walk.c -o walk_d75.o
-	$(CC) -mcpu=arm926ej-s -mthumb -nostdlib -T link_d75.ld -Wl,--no-warn-rwx-segments -o callerid_d75.elf callerid_d75.o ui_d75.o menu_d75.o trim_d75.o walk_d75.o -lgcc
+	$(CC) -mcpu=arm926ej-s -mthumb -nostdlib -T link_d75.ld -Wl,--no-warn-rwx-segments -o callerid_d75.elf callerid_d75.o ui_d75.o sdlook_d75.o menu_d75.o trim_d75.o walk_d75.o -lgcc
 	python3 ../../tools/arm_patch.py $(D75_BASE) callerid_d75.elf $(D75_OUT) --ptr c0140394=dmr_dsp_handler:c00d37e1 \
 	    --bl c00d6540=tx_freq:c006dda4 $(D75_MENU) \
-	    --ptr c0140480=beep_on:c00d3839 --ptr c0140484=beep_off:c00d384b $(D75_UI)
+	    --ptr c0140480=beep_on:c00d3839 --ptr c0140484=beep_off:c00d384b $(D75_UI) \
+	    --bl c0192884=fs_hook:c008d8cc
 .PHONY: d75

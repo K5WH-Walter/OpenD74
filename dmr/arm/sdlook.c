@@ -15,6 +15,25 @@
  */
 #include <stdint.h>
 
+#ifdef D75                                 /* TH-D75 V1.03: research/d75_arm.md (signature and caller matches) */
+#define FS_OPEN     ((int  (*)(const char *, int, int))        0xc00d1855u)
+#define FS_CLOSE    ((int  (*)(int))                            0xc00d18abu)
+#define FS_READ     ((int  (*)(int, void *, unsigned))          0xc00d18c7u)
+#define FS_WRITE    ((int  (*)(int, const void *, unsigned))    0xc00d18ebu)
+#define FS_LSEEK    ((int  (*)(int, int, int))                  0xc00d190fu)
+#define FS_MKDIR    ((int  (*)(const char *))                   0xc00d1935u)
+#define SD_POWER    ((void (*)(int))                            0xc008e331u)
+#define SD_STATE    (*(volatile uint8_t *)0xc23e5b39u)
+
+#define FS_DISPATCH ((void (*)(void *))0xc008d8cdu)
+#define TASK_ID     ((uint32_t (*)(void))0xc001fe77u)
+#define MBOX_OF     ((uint32_t (*)(uint32_t))0xc001fd95u)
+#define MSG_POOL    ((uint32_t (*)(uint32_t))0xc001fdd1u)
+#define MSG_ALLOC   ((int (*)(uint32_t, uint32_t, void **))0xc001ec1bu)
+#define MSG_SEND    ((int (*)(uint32_t, void *))0xc001eaedu)
+#define MSG_DONE    ((void (*)(void))0xc001d3a9u)
+#define SD_DIR "/KENWOOD/TH-D75/DMR"
+#else
 #define FS_OPEN     ((int  (*)(const char *, int, int))        0xc00ba3e1u)
 #define FS_CLOSE    ((int  (*)(int))                            0xc00ba437u)
 #define FS_READ     ((int  (*)(int, void *, unsigned))          0xc00ba453u)
@@ -31,17 +50,20 @@
 #define MSG_ALLOC   ((int (*)(uint32_t, uint32_t, void **))0xc001c613u)
 #define MSG_SEND    ((int (*)(uint32_t, void *))0xc001c4e5u)
 #define MSG_DONE    ((void (*)(void))0xc001ada1u)                              /* called by stock after alloc / send */
+#define SD_DIR "/KENWOOD/TH-D74/DMR"
+#endif
+
 #define FS_TASK     0x12u
 #define EV_LOOKUP   0x01208001u
 #define EV_APPEND   0x01208002u
 #define EV_APPEND_PG 0x01208003u
 
-static const char dir_path[] = "/KENWOOD/TH-D74/DMR";
-static const char *const db_path[2] = { "/KENWOOD/TH-D74/DMR/USERS.DB", "/KENWOOD/TH-D74/DMR/TGS.DB" };
+static const char dir_path[] = SD_DIR;
+static const char *const db_path[2] = { SD_DIR "/USERS.DB", SD_DIR "/TGS.DB" };
 static const char db_magic[2] = { 'U', 'T' };
-static const char log_path[] = "/KENWOOD/TH-D74/DMR/LASTHEARD.CSV";
+static const char log_path[] = SD_DIR "/LASTHEARD.CSV";
 static const char log_head[] = "time,mode,freq_mhz,src_id,callsign,name,dst_type,dst,seconds\r\n";
-static const char pg_path[] = "/KENWOOD/TH-D74/DMR/PAGES.CSV";
+static const char pg_path[] = SD_DIR "/PAGES.CSV";
 static const char pg_head[] = "time,band,freq_mhz,bit_rate,ric,function,type,errors,text\r\n";
 
 typedef struct { uint16_t src, dst; uint32_t ev; uint16_t rsv, len; } msg_hdr_t;
@@ -199,5 +221,9 @@ static void log_line(uint32_t ev, const char *s, unsigned n)
     for (i = 0; i < n; i++) q->text[i] = s[i];
     msg_send(q);
 }
+#ifdef D75                                 /* ponytail: no logs until the D75 clock call is found (the lines start with the time) */
+void sd_log_line(const char *s, unsigned n) { (void)s; (void)n; (void)log_line; }
+#else
 void sd_log_line(const char *s, unsigned n) { log_line(EV_APPEND, s, n); }
 void sd_page_line(const char *s, unsigned n) { log_line(EV_APPEND_PG, s, n); }
+#endif

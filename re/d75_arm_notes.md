@@ -304,3 +304,12 @@ Band B (2026-12-14, image `u6`, reader watches):
 Image `u7` on hardware (ARM 0x0C8D): user reports the walk and the permit beep work on both bands, and the clipped
 key beeps on band B are gone. Cause of the clipping not established (it disappeared with the band-index fix).
 Still open for the walk: slot timing against a repeater (`TX_DL_OFS`), no repeated call observed yet.
+
+## SD lookups (sdlook.c), ported 2026-12-14
+
+- Addresses from upstream's map (`research/d75_arm.md`): file calls 0xC00D1854.., SD power 0xC008E330, SD state
+  0xC23E5B39 (read 2 on the radio with a card in), Fs dispatcher 0xC008D8CC called from 0xC0192884 (old BL target
+  checked by the patcher), task id / mailbox / pool / message calls as for the walk.
+- Directory on the card: `/KENWOOD/TH-D75/DMR` (`USERS.DB`, `TGS.DB`, same formats, `tools/dmrdb.py`).
+- Not ported: LASTHEARD.CSV and PAGES.CSV. The lines start with the time, and the D74 clock call 0xC001A89E has
+  no counterpart by signature or by its callers. The CAT clock handler is a place to look for the D75's.
