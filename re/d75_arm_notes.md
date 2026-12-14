@@ -144,3 +144,11 @@ image is unchanged.
 - No P25 NAC item on the D75 yet: it needs a fourth text-editor slot, which means relocating that table.
 - Not checked on hardware: everything in this section. The two getters are used by every menu label and option
   text, so a mistake there would show all over the menus.
+
+## Image `menu1` on hardware
+
+- User: stock menus look normal, items 993 to 997 are present with the stored DMR ID and "Auto +640 Hz",
+  editors open and close, 997 toggles, parrot call still works. So the 44 menu patch sites and the editor state
+  addresses (0xC2214BB2 / 0xC23E1E68) are right.
+- With this image the radio needs no PC for DMR: ID, trim and hotspot type from the menu, target from the UR
+  field, receive mode from the channel name.
