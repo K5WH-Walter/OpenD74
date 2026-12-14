@@ -629,3 +629,11 @@ cycles per block:
   not separate those two as intended. The front end's extra ~20k may not be the aux callback. The gain in w5 came
   from somewhere (the DCH block is now 95k total), but the mechanism is not confirmed.
 - User on w5: "sounding fine", perhaps a crackle every few seconds, hard to tell from speaker buzz.
+
+## Volume-knob fallback removed (2026-12-14)
+
+With "FM Auto Det. on DV" on, the stock audio path carries a level in DV mode, so `spk_override` copies it as in
+FM: speaker records in the three YSF captures read AF rms 847 to 919 (w3, w4) and 364 (w5) with a signal present,
+against the fallback's threshold of 30. Without the setting the radio discards the audio regardless, so the
+fallback never produced sound on its own. Removed from hook.c. The knob-to-gain table stays in this file's
+earlier section in case a DV path without the setting is ever wanted.
