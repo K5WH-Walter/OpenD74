@@ -75,3 +75,19 @@ branch and literal offsets.
   digital key-up: TXCFG present with kind 1..4 and the PTT band (`DISP_SEL`) in DV or DR.
 - Not checked: that `DISP_SEL` is the PTT band on the D75, and how finely the D75 synthesizer follows the Hz
   value. Both show in an off-air measurement.
+
+## Transmit target from the UR field, stored ID and trim (image `cid5`, not flashed yet)
+
+- UR call of a band: 0xC23E370F + band*0x28 (channel record table 0xC23E3700, D74 0xC235C1A0, same 0x28
+  layout; the stock mode getter 0xC0012D76 indexes it exactly like D74 0xC0011F18). Live read: "CQCQCQ".
+- `dmr/arm/urparse.h` now holds the UR parser, included by ui.c (at the same place, D74 image unchanged) and by
+  callerid.c for the D75.
+- Settings page 0x1000 on the D75 looks like the D74's: power-on message at 0x10C0, model name at 0x10D0, and
+  0x10E4 to 0x10FF reads 0xFF. The D74 formats are kept: DMR ID {id, ~id} at 0x10F0, trim {sel, ~sel, s16 Hz} at
+  0x10EC. Accessors 0xC0011610 (read) and 0xC00116C6 (write, posts the flash save), from thumb_match.
+- The hook publishes TXCFG from the selected band's UR call (DMR targets only for now) on every DSP message,
+  and applies the stored trim in `tx_freq`. TXCAL still overrides the trim when present.
+- `setw_poll`: a PC-requested settings write limited to 0x10E4..0x10FF (`thd75mem.py --regions dmrset ID HZ
+  simplex|duplex`), so the ID and trim can be stored before any menu exists.
+- Not checked: that 0x10E4..0x10FF really is unused and survives resets on the D75, and that the write accessor
+  may be called from the DSP-message task.

@@ -53,6 +53,18 @@ class Mem:
                 raise IOError('poke %#x: wrote %02x, read back %02x (reader without the poke command?)' % (addr + i, v, got[0]))
 
 
+    def setw(self, addr, data):
+        """Persistent settings write through the ARM hook (callerid.c setw_poll): free bytes 0x10E4..0x10FF only."""
+        import struct, time
+        assert 0x10E4 <= addr and addr + len(data) <= 0x1100 and len(data) <= 16
+        self.poke(0x80001F44, struct.pack('<II', addr, len(data)) + bytes(data).ljust(16, b'\0'))
+        self.poke(0x80001F40, b'SETW')
+        for _ in range(40):                  # the hook runs on the DSP's idle tick, about 4 times a second
+            time.sleep(0.1)
+            if self.read(0x80001F40, 4) == bytes(4): return
+        raise IOError('settings write not taken (ARM image without setw_poll?)')
+
+
 RXM = ['auto', 'dmr', 'ysf', 'nxdn', 'm17', 'dstar', 'fm']     # dmr/dsp/hook.c RXM_*
 
 
@@ -60,7 +72,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--port', default='/dev/ttyACM0'); ap.add_argument('--base', default='c0000000')
     ap.add_argument('--regions', action='store_true')
-    ap.add_argument('cmd', choices=['read', 'probe', 'poke', 'rxmode', 'txcfg']); ap.add_argument('args', nargs='*')
+    ap.add_argument('cmd', choices=['read', 'probe', 'poke', 'rxmode', 'txcfg', 'dmrset']); ap.add_argument('args', nargs='*')
     a = ap.parse_args(); m = Mem(a.port, None if a.regions else int(a.base, 16))
     if a.cmd == 'probe':
         for n in (1, 16, 256):
@@ -74,6 +86,13 @@ def main():
         import struct
         m.poke(0x80001FC4, struct.pack('<II', RXM.index(a.args[0]), RXM.index(a.args[1])))
         m.poke(0x80001FC0, b'RXMD'); return
+    if a.cmd == 'dmrset':                   # dmrset ID TRIM_HZ simplex|duplex: stored in the radio (D74 formats)
+        import struct
+        dmrid, hz, hs = int(a.args[0]), int(a.args[1]), a.args[2]
+        assert 0 < dmrid <= 16777215 and -2000 <= hz <= 2000 and hs in ('simplex', 'duplex')
+        sel = 0x80 if hs == 'simplex' else 0  # sel bits 0..5 = 0: use the "learned" trim value
+        m.setw(0x10EC, struct.pack('<BBh', sel, sel ^ 0xFF, hz))
+        m.setw(0x10F0, struct.pack('<II', dmrid, dmrid ^ 0xFFFFFFFF)); return
     if a.cmd == 'txcfg':                    # txcfg off | txcfg dmr DST SRC pc|tg CC simplex|duplex [SLOT]
         import struct                       # TXCFG (dmr/dsp/hook.c txcfg_t), magic last; lost at power-off
         m.poke(0x80001F80, bytes(4))

@@ -154,19 +154,78 @@ static void publish_rxcfg(void)
 #endif
 
 #ifdef D75
+/* ---- transmit target and own settings without the menus (ui.c / menu.c / trim.c are not ported yet) ----
+ * UR call of a band: +0xF in its channel record 0xC23E3700 + band*0x28 (same layout as the D74's 0xC235C1A0;
+ * live read shows "CQCQCQ" there). Settings 0x10E4..0x10FF are unused on the D75 too (0xFF in the mirror), so
+ * the D74 formats are kept: 0x10F0 DMR ID {id, ~id}, 0x10EC {sel, ~sel, s16 learned Hz} with sel bit 7 = simplex
+ * hotspot, sel bits 0..5 = manual trim (0 = use the learned value). */
+#define UR_CALL(b)    ((const volatile uint8_t *)(0xC23E370Fu + (b) * 0x28u))
+#include "urparse.h"
+#define SET_RD   ((int (*)(uint32_t, uint32_t, void *))0xc0011611u)
+#define SET_WR   ((int (*)(uint32_t, uint32_t, const void *))0xc00116c7u)
+#define TXCFG    ((volatile uint32_t *)0x80001F80u)
+#define TXCAL    ((volatile uint32_t *)0x80001FA0u)
+typedef struct { uint8_t sel, nsel; int16_t learned; } trim_set_t;
+static void trim_read(trim_set_t *t)
+{
+    SET_RD(0x10ECu, 4, t);
+    if ((uint8_t)~t->nsel != t->sel || (t->sel & 0x40u) || (t->sel & 0x3Fu) >= 42) { t->sel = 0; t->learned = 0x7FFF; }
+    if (t->learned != 0x7FFF && (t->learned < -2000 || t->learned > 2000)) t->learned = 0x7FFF;
+}
+static uint32_t dmr_my_id(void)
+{
+    uint32_t v[2];
+    SET_RD(0x10F0u, 8, v);
+    return (v[1] == ~v[0] && v[0] - 1u < 16777215u) ? v[0] : 0;
+}
+static void publish_txcfg(void)
+{
+    urmode_t m;
+    trim_set_t t;
+    uint32_t mode, id;
+    parse_ur(DISP_SEL & 1u, &m);
+    trim_read(&t);
+    mode = (uint32_t)m.kind | (uint32_t)m.flco << 8 | (uint32_t)m.slot << 16 | 1u << 24;      /* CC 1 */
+    if (m.kind != 1) mode = 0;                    /* only DMR targets so far: anything else stays D-STAR */
+    if (t.sel & 0x80u) mode |= 1u << 31;
+    id = dmr_my_id();
+    if (TXCFG[0] == 0x54524D44u && TXCFG[1] == mode && TXCFG[2] == m.dst && TXCFG[3] == id) return;
+    TXCFG[1] = mode; TXCFG[2] = m.dst; TXCFG[3] = id; TXCFG[4]++;
+    TXCFG[5] = TXCFG[6] = TXCFG[7] = 0x20202020u;
+    TXCFG[0] = 0x54524D44u;
+}
+/* settings write requested from the PC (tools/thd75mem.py setw): {"SETW", addr, len, data[16]}; only the free
+ * bytes above are writable. Cleared when done. */
+#define SETW     ((volatile uint32_t *)0x80001F40u)
+static void setw_poll(void)
+{
+    uint8_t buf[16];
+    uint32_t a, n, i;
+    if (SETW[0] != 0x57544553u) return;
+    a = SETW[1]; n = SETW[2];
+    if (a >= 0x10E4u && n <= 16u && a + n <= 0x1100u) {
+        for (i = 0; i < n; i++) buf[i] = ((const volatile uint8_t *)(SETW + 3))[i];
+        SET_WR(a, n, buf);
+    }
+    SETW[0] = 0;
+}
+
 /* Digital TX frequency trim, the D74's trim.c tx_freq without the menu: TX on (0xC00D651C) passes the TX frequency
  * to 0xC006DDA4(hz, band); the BL at 0xC00D6540 comes here. A digital key-up (TXCFG kind 1..4 on a DV/DR PTT
  * band) is moved by TXCAL[3] Hz (tools/thd75mem.py poke; the DSP reads the same block for deviation). A DC
  * offset in the modulator cannot do this: the path is AC-coupled and the shift decays in about a second. */
 #define TX_SET   ((void (*)(uint32_t, uint32_t))0xc006dda5u)
-#define TXCFG    ((volatile uint32_t *)0x80001F80u)
-#define TXCAL    ((volatile uint32_t *)0x80001FA0u)
 void tx_freq(uint32_t hz, uint32_t band)
 {
     uint32_t kind = TXCFG[1] & 0xFFu, cls = BAND_CLASS(DISP_SEL & 1u);
     int32_t t = 0;
-    if (TXCFG[0] == 0x54524D44u && kind >= 1 && kind <= 4 && (cls == 2 || cls == 3) && TXCAL[0] == 0x4C435854u)
-        t = (int32_t)TXCAL[3];
+    if (TXCFG[0] == 0x54524D44u && kind >= 1 && kind <= 4 && (cls == 2 || cls == 3)) {
+        trim_set_t s;
+        trim_read(&s);
+        if (TXCAL[0] == 0x4C435854u) t = (int32_t)TXCAL[3];                    /* calibration override */
+        else if (s.sel & 0x3Fu) t = -1000 + (int32_t)((s.sel & 0x3Fu) - 1) * 50;
+        else if (s.learned != 0x7FFF) t = s.learned;
+    }
     if (t < -2000 || t > 2000) t = 0;
     TX_SET((uint32_t)((int32_t)hz + t), band);
 }
@@ -379,7 +438,8 @@ uint64_t dmr_dsp_handler(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
 {
     uint32_t h = DSP_MSG_HDR;
 #ifdef D75
-    if (RXEN != RXOFF_MAGIC) publish_rxcfg();
+    if (RXEN != RXOFF_MAGIC) { publish_rxcfg(); publish_txcfg(); }
+    setw_poll();
 #endif
 #ifndef D75                                /* repeater walk (TX side) is not ported */
     if ((h & 0xFu) == 0 && ((h >> 8) & 0xFFu) == 0x60u) walk_msg(DSP_MSG_DATA);   /* walk the repeater */
