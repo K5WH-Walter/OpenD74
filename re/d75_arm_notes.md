@@ -41,3 +41,14 @@ branch and literal offsets.
   the bottom of the screen, alternating "#91" and the DMR ID. That is `show_dmr`'s fallback: the combined text
   does not fit any region of that side, and the font in use has no 'G'.
 - So the handler hook, message buffer, widget calls, region lookup and glyph tables are right on the D75.
+
+## Per-channel RX mode on hardware (image `cid2`)
+
+- Confirmed by live reads: `VM_STATE(b)` 0xC23E2043 + b*0x10 (band B 0 -> 1 in memory mode), `MEM_CH(b)`
+  0xC23E4D30 + b*2 (band B = 2 on channel 2), `BAND_CLASS(b)` 0xC23E4D9C + b*0x14 + 2 (band A 0 -> 3 in DV).
+- Memory names: 0xC0C10000 + ch*16, the same address as on the D74. Channel 2 reads "W2LI VHF", channel 40
+  "DMR hs".
+- With `RXEN` set (`thd75mem.py --regions poke 80001F78 5258454e`) the hook publishes RXCFG: band A in DV ->
+  D-STAR, band B on channel 2 -> FM, band B on channel 40 -> DMR, about a second after the channel change.
+  The DSP idle tick (cmd 0x61) drives it.
+- The pop-up is now suppressed unless screen id A is 0x5F (main screen).
