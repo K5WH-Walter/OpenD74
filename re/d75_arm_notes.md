@@ -91,3 +91,9 @@ branch and literal offsets.
   simplex|duplex`), so the ID and trim can be stored before any menu exists.
 - Not checked: that 0x10E4..0x10FF really is unused and survives resets on the D75, and that the write accessor
   may be called from the DSP-message task.
+
+## Image `cid5` on hardware
+
+- `dmrset ID 640 simplex` from the PC: settings read back at 0x10EC / 0x10F0, and the hook then
+  published TXCFG with the ID. So the settings write accessor works from the DSP-message task.
+- User: with UR = `PC9990` on band A in DV, the parrot call worked with nothing set from the PC.
