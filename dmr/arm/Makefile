@@ -96,3 +96,13 @@ debugimage: image debugcat.elf
 	    --word c002a82c=cat_table:c00650d9
 .PHONY: debugimage
 
+
+# ---- TH-D75 V1.03: caller-ID pop-up only (callerid.c without UI_LINES), on top of the gmread reader image.
+# Handler-table entry 0xC0140394 (DSP-message handler 0xC00D37E1) -> dmr_dsp_handler. See re/d75_arm_notes.md.
+D75_BASE ?= ../../build/d75_fw_gmread.bin
+D75_OUT  ?= ../../build/d75_fw_cid.bin
+d75:
+	$(CC) $(CFLAGS) -DD75 -c callerid.c -o callerid_d75.o
+	$(CC) -mcpu=arm926ej-s -mthumb -nostdlib -T link_d75.ld -Wl,--no-warn-rwx-segments -o callerid_d75.elf callerid_d75.o -lgcc
+	python3 ../../tools/arm_patch.py $(D75_BASE) callerid_d75.elf $(D75_OUT) --ptr c0140394=dmr_dsp_handler:c00d37e1
+.PHONY: d75

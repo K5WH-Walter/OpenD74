@@ -19,8 +19,13 @@
  */
 #include <stdint.h>
 
+#ifdef D75                                 /* TH-D75 V1.03 addresses: re/d75_arm_notes.md */
+#define DSP_MSG_HDR   (*(volatile uint32_t *)0xC23E457Cu)   /* 0xc23e4558 + 0x24 */
+#define DSP_MSG_DATA  ((volatile uint8_t *)0xC23E4580u)
+#else
 #define DSP_MSG_HDR   (*(volatile uint32_t *)0xC235CB34u)   /* 0xc235cb10 + 0x24 */
 #define DSP_MSG_DATA  ((volatile uint8_t *)0xC235CB38u)
+#endif
 
 typedef uint64_t (*handler_t)(uint32_t, uint32_t, uint32_t, uint32_t);
 typedef void (*widget_init_t)(uint8_t *w, int type, const char *text);
@@ -28,6 +33,30 @@ typedef int  (*widget_post_t)(uint8_t *w);
 
 typedef uint32_t (*getter_t)(void);
 typedef void (*setter_t)(uint32_t);
+#ifdef D75
+#define ORIG_HANDLER ((handler_t)0xc00d37e1u)
+#define POPUP_FLAG_SET ((setter_t)0xc0037f23u)
+#define POPUP_FLAG_GET ((getter_t)0xc0037f1du)
+typedef void (*lamp3_t)(uint32_t, uint32_t, uint32_t);       /* third argument is new on the D75; 0 = ask the stock state */
+#define LAMP_REQUEST(a, b) ((lamp3_t)0xc003db73u)(a, b, 0)
+#define SCREEN_A      ((getter_t)0xc0033c03u)
+#define SCREEN_B      ((getter_t)0xc0033c1bu)
+#define SCREEN_C      ((getter_t)0xc0033821u)
+#define SCREEN_D      ((getter_t)0xc003382du)
+#define DISP_GATE     (*(volatile uint8_t *)0xC23E5E80u)
+#define TASK_STATE    (*(volatile uint8_t *)0xC23E456Du)
+#define DISP_REFRESH ((void (*)(void))0xc003c181u)
+#define WIDGET_INIT  ((widget_init_t)0xc0034321u)
+#define WIDGET_POST  ((widget_post_t)0xc003c695u)
+#define REGION_FN     0xc00844a9u
+#define LAYOUT_A      (*(volatile uint8_t *)0xC23E5D40u)
+#define LAYOUT_B      (*(volatile uint8_t *)0xC23E5D41u)
+#define DISP_MODE     (*(volatile uint8_t *)0xC23E5E82u)
+#define DISP_SEL      (*(volatile uint8_t *)0xC23E5E7Eu)
+#define FREQ_GLYPHS   ((const uint32_t *)0xc015f534u)
+#define NORM_GLYPHS   ((const uint32_t *)0xc015a5a0u)
+#define SMALL_GLYPHS  ((const uint32_t *)0xc015fa10u)
+#else
 #define ORIG_HANDLER ((handler_t)0xc00c2cc9u)
 #define POPUP_FLAG_SET ((setter_t)0xc0033cefu)    /* stock: set after posting "<< Tuned >>" */
 #define POPUP_FLAG_GET ((getter_t)0xc0033ce9u)
@@ -43,6 +72,7 @@ typedef void (*lamp_t)(uint32_t, uint32_t);
 #define SCREEN_D      ((getter_t)0xc002fa35u)
 #define DISP_GATE     (*(volatile uint8_t *)0xC235E2FAu)  /* display msg dropped when == 2 */
 #define TASK_STATE    (*(volatile uint8_t *)0xC235CB25u)  /* DSP-msg task state */
+#endif
 
 /* debug record in free shared RAM (uncached on ARM), reported by the DSP over USB
  * (DSP debug build, status type 0). Build with CALLERID_DEBUG=1 to enable. */
@@ -53,9 +83,11 @@ typedef void (*lamp_t)(uint32_t, uint32_t);
 #define DBG_MAGIC 0xC1D0DB60u
 /* stock "refresh display" request (0xc0037d4c): sends display-task event 0x600021, which
  * copies regions drawn by widget events (0x6000f1) to the LCD; stock calls it after drawing */
+#ifndef D75
 #define DISP_REFRESH ((void (*)(void))0xc0037d4du)
 #define WIDGET_INIT  ((widget_init_t)0xc00304edu)
 #define WIDGET_POST  ((widget_post_t)0xc0038265u)
+#endif
 
 /* text must stay valid after posting (the widget message carries the pointer) */
 static char text[2][24];
@@ -66,11 +98,14 @@ static int which;
  * Types 0-2 = side A (band A), 3-5 = side B; the posted widget is silently
  * dropped by the display task unless the region exists and the text fits. */
 typedef const uint8_t *(*region_t)(uint32_t);
-#define REGION        ((region_t)0xc00789c9u)
+#ifndef D75
+#define REGION_FN     0xc00789c9u
 #define LAYOUT_A      (*(volatile uint8_t *)0xC235E1C0u)
 #define LAYOUT_B      (*(volatile uint8_t *)0xC235E1C1u)
 #define DISP_MODE     (*(volatile uint8_t *)0xC235E2FCu)
 #define DISP_SEL      (*(volatile uint8_t *)0xC235E2F8u)
+#endif
+#define REGION        ((region_t)REGION_FN)
 
 static char *put_dec(char *p, uint32_t v)
 {
@@ -89,9 +124,11 @@ static char *put_dec(char *p, uint32_t v)
  * 16x32 has only " #*-.0-9:ABCDEFHLMPRTUirz"). Other widgets use table
  * 0xc0128e1c (per char 0x20..0xdf: 8x16, 12x24; full ASCII); 16x32/24x48 are
  * blank there. Region byte 11 = font: 0 8x16, 1 12x24, 2 16x32, 3 24x48, 4 6x12. */
+#ifndef D75
 #define FREQ_GLYPHS   ((const uint32_t *)0xc012dcfcu)
 #define NORM_GLYPHS   ((const uint32_t *)0xc0128e1cu)
 #define SMALL_GLYPHS  ((const uint32_t *)0xc012e1d8u)
+#endif
 
 static int freq_set(int type)
 {
@@ -273,8 +310,10 @@ void walk_publish(void);
 uint64_t dmr_dsp_handler(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
 {
     uint32_t h = DSP_MSG_HDR;
+#ifndef D75                                /* repeater walk (TX side) is not ported */
     if ((h & 0xFu) == 0 && ((h >> 8) & 0xFFu) == 0x60u) walk_msg(DSP_MSG_DATA);   /* walk the repeater */
     else walk_publish();
+#endif
 #if CALLERID_DEBUG
     if (DBG[0] != DBG_MAGIC) { DBG[0] = DBG_MAGIC; DBG[1] = 0; DBG[2] = 0; DBG[3] = 0; DBG[4] = 0; DBG[12] = 0; }
     DBG[1] = (DBG[1] & 0xFFFF0000u) | ((DBG[1] + 1u) & 0xFFFFu);
