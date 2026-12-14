@@ -70,8 +70,8 @@ static void parse_ur(uint32_t band, urmode_t *m)
 }
 
 /* DMR colour code from a memory name (16 chars): "CC" + 1..2 digits at the start or after a space, 1..15.
-   0 = no tag (the DSP then uses 1). Colour code 0 cannot be selected. */
-__attribute__((unused)) static uint32_t name_cc(const volatile uint8_t *n)
+   0..15. -1 = no tag. */
+__attribute__((unused)) static int name_cc(const volatile uint8_t *n)
 {
     int i;
     for (i = 0; i + 2 < 16; i++) {
@@ -80,7 +80,7 @@ __attribute__((unused)) static uint32_t name_cc(const volatile uint8_t *n)
         if (n[i + 2] < '0' || n[i + 2] > '9') continue;
         v = (uint32_t)(n[i + 2] - '0');
         if (i + 3 < 16 && n[i + 3] >= '0' && n[i + 3] <= '9') v = v * 10u + (uint32_t)(n[i + 3] - '0');
-        return v <= 15u ? v : 0;
+        return v <= 15u ? (int)v : -1;
     }
-    return 0;
+    return -1;
 }

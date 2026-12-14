@@ -208,8 +208,8 @@ static void publish_txcfg(void)
                        : (uint32_t)m.kind | (uint32_t)m.flco << 8 | (uint32_t)m.slot << 16 | 1u << 24;   /* CC 1 */
     if (m.kind == 4) mode = 0;                    /* M17 target: the key-up stays D-STAR */
     if (m.kind == 1 && VM_STATE(DISP_SEL & 1u) == 1 && MEM_CH(DISP_SEL & 1u) < MEM_COUNT) {   /* "CC3" in the memory name */
-        uint32_t cc = name_cc(MEM_NAME((uint32_t)MEM_CH(DISP_SEL & 1u)));
-        if (cc) mode = (mode & ~(0xFFu << 24)) | cc << 24;
+        int cc = name_cc(MEM_NAME((uint32_t)MEM_CH(DISP_SEL & 1u)));
+        if (cc >= 0) mode = (mode & ~(0xFFu << 24)) | (uint32_t)cc << 24 | 1u << 28;   /* bit 28: explicit (hook.c) */
     }
     for (i = 0; i < 12; i++) {
         uint8_t ch = i < 8 ? my[i] : ' ';
