@@ -313,3 +313,6 @@ Still open for the walk: slot timing against a repeater (`TX_DL_OFS`), no repeat
 - Directory on the card: `/KENWOOD/TH-D75/DMR` (`USERS.DB`, `TGS.DB`, same formats, `tools/dmrdb.py`).
 - Not ported: LASTHEARD.CSV and PAGES.CSV. The lines start with the time, and the D74 clock call 0xC001A89E has
   no counterpart by signature or by its callers. The CAT clock handler is a place to look for the D75's.
+
+Image `s1` on hardware (ARM 0x3C23): user "looks fine" (boot, card, `TG91 World-wide` on the UR line, names on the
+call line). Files built with `tools/dmrdb.py` into `build/sdcard/KENWOOD/TH-D75/DMR/`.
