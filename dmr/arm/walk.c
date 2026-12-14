@@ -82,12 +82,6 @@ uint8_t walk_beep_deny = 0x21;
 static uint8_t our_drop, rekey_pending, rel_wait, rel_posted;
 uint32_t walk_cnt;                  /* debug (ZR): drops | keys << 8 | fails << 16 | watchdog releases << 24 */
 
-#ifdef D75
-static uint8_t permit_done;         /* permit beep given for this walk (status bit 1, hook.c W_PERMIT) */
-#define PERMIT_BIT ((uint32_t)permit_done << 1)
-#else
-#define PERMIT_BIT 0u
-#endif
 static int phys_held(void) { return !((GPIO01_IN >> 7) & 1u); }
 
 /* a PTT key event as the GPIO task posts it (c0161250): {src 0x0c, dst 0x210, ev 0xc01202, len 4, key 0x19, state} */
@@ -138,7 +132,7 @@ static void publish(void)
        drop). Runs on every DSP message. The D74 code has the same hole. */
     if (PTT_STATE(b) == 0 && DV_SUB(b) < 3) our_drop = 0;
 #endif
-    WALK_ST[1] = (uint32_t)!phys_held() | PERMIT_BIT | (uint32_t)(DV_SUB(b) & 0xFFu) << 8 | (uint32_t)PTT_STATE(b) << 16
+    WALK_ST[1] = (uint32_t)!phys_held() | (uint32_t)(DV_SUB(b) & 0xFFu) << 8 | (uint32_t)PTT_STATE(b) << 16
                | (uint32_t)(SM1 & 0xFFu) << 24;
     WALK_ST[2] = walk_cnt;
     WALK_ST[0] = WALK_MAGIC;
@@ -153,9 +147,6 @@ void walk_msg(const volatile uint8_t *d)
     int idle = PTT_STATE(b) == 0 && DV_SUB(b) < 3;                /* back in receive */
     uint16_t sm = SM1;
     if (tx) rekey_pending = 0;
-#ifdef D75
-    if (tx) permit_done = 0;
-#endif
     if (idle) our_drop = 0;
     switch (d[0]) {
     case 1:                                                      /* DROP */
@@ -165,11 +156,7 @@ void walk_msg(const volatile uint8_t *d)
         if (held && idle && RX_READY(sm) && !rekey_pending) { rekey_pending = 1; inject_ptt(1); walk_cnt += 1u << 8; }
         break;
     case 3:                                                      /* PERMIT */
-#ifdef D75                                 /* only once the radio is back in receive: asked earlier, it stays silent */
-        if (held && idle && RX_READY(sm) && !permit_done) { permit_done = 1; stock_beep(walk_beep_permit); }
-#else
         if (held) stock_beep(walk_beep_permit);
-#endif
         break;
     case 4:                                                      /* FAIL */
         if (held && tx) inject_ptt(0);
