@@ -1661,7 +1661,7 @@ enum { W_OFF, W_WAKE, W_DROP, W_LISTEN, W_PERMIT, W_KEY, W_REWAKE, W_FAIL, W_TAL
 #endif
 enum { WOP_POLL, WOP_DROP, WOP_KEY, WOP_PERMIT, WOP_FAIL, WOP_KICK, WOP_TALK };
 static int walk_st DDRBSS, walk_try DDRBSS, walk_b DDRBSS;
-static uint32_t walk_t0 DDRBSS, walk_req DDRBSS, walk_n[7] DDRBSS;
+static uint32_t walk_t0 DDRBSS, walk_req DDRBSS, walk_n[7] DDRBSS, walk_p0 DDRBSS;
 
 /* pre_syms that put our first burst on slot TX_SLOT, given a downlink TS2 reference */
 COLD static void tx_phase(uint32_t ref, uint32_t now)
@@ -1769,7 +1769,11 @@ COLD SMALL static int walk_send(int op)
 /* the user has let go of PTT: the ARM's flag */
 COLD static int walk_released(void)
 {
+#ifdef D75
+    return walk_arm[0] == WALK_MAGIC && (walk_arm[1] & 1u);      /* bit 1: permit beep given (below) */
+#else
     return walk_arm[0] == WALK_MAGIC && (walk_arm[1] & 0xFFu);
+#endif
 }
 /* every block (from cp_account); no jump tables: they would land in the (full) L2 rodata */
 COLD __attribute__((optimize("Os", "no-jump-tables"))) static void walk_tick(void)
@@ -1795,13 +1799,19 @@ COLD __attribute__((optimize("Os", "no-jump-tables"))) static void walk_tick(voi
         int b;
         for (b = 0; b < 2; b++)
             if (dl_ok[b] && (int32_t)(dl_last_ms[b] - walk_t0) > 0) { walk_b = b; break; }
-        if (b < 2) { walk_st = W_PERMIT; walk_t0 = ms; walk_send(WOP_PERMIT); }   /* ARM: talk-permit beep */
+        if (b < 2) { walk_st = W_PERMIT; walk_t0 = ms; walk_p0 = ms; walk_send(WOP_PERMIT); }   /* ARM: talk-permit beep */
         else if (ms - walk_t0 > WALK_LISTEN_MS) {
             walk_t0 = ms;
             if (walk_try < WALK_TRIES) walk_st = W_REWAKE;
             else walk_st = W_FAIL;                               /* ARM: deny beep */
         }
     } else if (walk_st == W_PERMIT) {
+#ifdef D75
+        /* A repeater answers while the radio is still ending the wake-up transmission, and a beep requested then
+           is not played (seen on the radio: 7 permits, no beep). Ask until the ARM reports the beep (it waits for
+           receive), for 1 s at most; the beep time counts from there. */
+        if (!(walk_arm[1] & 2u) && ms - walk_p0 < 1000u) { walk_t0 = ms; walk_send(WOP_PERMIT); return; }
+#endif
         if (ms - walk_t0 >= WALK_BEEP_MS) { walk_st = W_KEY; walk_t0 = ms; }
     } else if (walk_st == W_KEY || walk_st == W_REWAKE) {        /* tx_align takes it from here */
         if (ms - walk_t0 > WALK_KEY_MS) walk_st = W_OFF;
