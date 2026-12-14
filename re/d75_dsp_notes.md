@@ -439,3 +439,19 @@ python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin b
   0x1183665C to 0x11837D74 (5.9 KB of one task stack), 0x1183D610 to 0x1183DF10 (2.3 KB of the main stack), and
   600 to 900 bytes in each of five 1 KB stacks from 0x11837E5C. Possible extra L2 for hot code, but only after
   the high-water marks are checked in transmit and the other modes.
+
+## Why the D75 is slower, and L2 reclaim ruled out for now
+
+- User, band B DMR-only: crackle gone. Dual band with band A stock-only: no garble, no reboot. Band A is not
+  heard while band B plays decoded DMR (the override replaces the mixed speaker AF, same as upstream).
+- Cache setup looks the same on both radios: D74 0x11811CC0 and D75 0x1181FED0 write L2CFG, L1DCFG and L1PCFG
+  from a config struct, and the MAR mask word is 0x00020000 in both images (D74 0x11830D2C, D75 0x1183BCFC).
+- The likely reason for the slower stages is placement. The D74 build keeps 35.5 KB of hot code (`hook.o`,
+  `dmr_rx.o`, everything marked `.l2text`) and 12.7 KB of data in L2. The D75 build has 4.3 KB in L2 and
+  `link_d75.ld` sends every other `.l2text` function to DDR.
+- Unused stack as extra L2: combining the earlier multi-mode watch (idle, DV RX, FM RX, FM TX, DV TX) with
+  today's snapshot, only 9.0 KB of stack fill was never touched, in eight pieces, the largest 2.4 KB
+  (0x1183665C) and 2.3 KB (0x1183D610). The big task stack that looked 5.9 KB free in receive goes 3.5 KB
+  deeper in another mode. Not worth the risk.
+- `make d75-dsp D75_NOMB=` builds with messages to the ARM on (image `rx9`, `Dp1.01.00O09`, `$CA` 0x179B, not
+  flashed). The band A default no longer depends on that flag.
