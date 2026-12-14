@@ -152,3 +152,13 @@ image is unchanged.
   addresses (0xC2214BB2 / 0xC23E1E68) are right.
 - With this image the radio needs no PC for DMR: ID, trim and hotspot type from the menu, target from the UR
   field, receive mode from the channel name.
+
+## Band A rule (image `menu2`, not flashed yet)
+
+- Single-band flag: 0xC23E2086 (D74 0xC235ABB6, same struct as 0xC235ABB3 -> 0xC23E2083). Live watch while the
+  user toggled DUAL: the byte flipped 1 / 0 with every toggle, nothing else in the 16 bytes around it changed.
+  Polarity taken from the D74 (1 = single) until confirmed.
+- `rx_mode`: in dual display band A is stock only (D-STAR or FM + pager). Otherwise the upstream rule: DV/DR
+  uses the UR call's mode, FM uses the memory name.
+- The repeater walk (`walk.c`, menu 997 Duplex) is not ported: it injects PTT key events and reads the PTT
+  GPIO pin, both to be re-derived for the D75 and tested against a real repeater.

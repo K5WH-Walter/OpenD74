@@ -110,8 +110,8 @@ typedef const uint8_t *(*region_t)(uint32_t);
 
 #ifdef D75
 /* Per-band receive mode for the DSP (rxmode_read() in dmr/dsp/hook.c), the D74 rule from ui.c without the UR
- * field: DV/DR channel -> D-STAR only; memory name starting DMR / YSF / NXDN / M17 -> that mode only; else FM +
- * pager. Runs on every DSP message; the DSP sends an idle tick (cmd 0x6F) so it also runs between calls.
+ * rule from ui.c: DV/DR channel -> the UR call's mode (DMR / YSF / NXDN / M17 / P25 target), else D-STAR only;
+ * memory name starting DMR / YSF / NXDN / M17 / P25 -> that mode only; else FM + pager. Runs on every DSP message; the DSP sends an idle tick (cmd 0x6F) so it also runs between calls.
  * Addresses confirmed on the radio (re/d75_arm_notes.md). Writing "RXOF" to RXEN (tools/thd75mem.py poke
  * 80001F78 52584f46) stops the publishing until the next power-on, so RXCFG can be set by hand for tests. */
 #define RXCFG         ((volatile uint32_t *)0x80001FC0u)
@@ -124,6 +124,9 @@ enum { RXM_DMR = 1, RXM_YSF, RXM_NXDN, RXM_M17, RXM_DSTAR, RXM_FM, RXM_P25 };
 #define MEM_CH(b)     (*(volatile uint16_t *)(0xC23E4D30u + (b) * 2u))           /* memory channel (live read) */
 #define MEM_COUNT     1000u
 #define MEM_NAME(i)   ((const volatile uint8_t *)(0xC0C10000u + (i) * 16u))      /* as on the D74 (live read) */
+#define UR_CALL(b)    ((const volatile uint8_t *)(0xC23E370Fu + (b) * 0x28u))    /* see the transmit block below */
+#include "urparse.h"
+#define SINGLE_FLAG   (*(volatile uint8_t *)0xC23E2086u)                         /* 1 = single-band display (D74 0xC235ABB6) */
 static int name_has(const volatile uint8_t *n, const char *p)
 {
     for (; *p; p++, n++) { uint8_t c = *n; if (c >= 'a' && c <= 'z') c = (uint8_t)(c - 32); if (c != (uint8_t)*p) return 0; }
@@ -132,7 +135,15 @@ static int name_has(const volatile uint8_t *n, const char *p)
 static uint32_t rx_mode(uint32_t band)
 {
     uint8_t cls = BAND_CLASS(band);
-    if (cls == 2 || cls == 3) return RXM_DSTAR;
+    int dv = cls == 2 || cls == 3;
+    /* Dual-band display: band A stays stock (two bands decoding at once overran the DSP and reset the radio).
+       Single band: the band on screen follows the full rule, so band A can receive what it transmits. */
+    if (band == 0 && !SINGLE_FLAG) return dv ? RXM_DSTAR : RXM_FM;
+    if (dv) {                                       /* DV/DR: the UR call picks the mode, as for transmit */
+        urmode_t m;
+        parse_ur(band, &m);
+        return m.kind == 5 ? RXM_P25 : m.kind >= 1 && m.kind <= 4 ? (uint32_t)m.kind : RXM_DSTAR;
+    }
     if (VM_STATE(band) == 1) {
         uint32_t i = MEM_CH(band);
         if (i < MEM_COUNT) {
@@ -161,8 +172,6 @@ static void publish_rxcfg(void)
  * live read shows "CQCQCQ" there). Settings 0x10E4..0x10FF are unused on the D75 too (0xFF in the mirror), so
  * the D74 formats are kept: 0x10F0 DMR ID {id, ~id}, 0x10EC {sel, ~sel, s16 learned Hz} with sel bit 7 = simplex
  * hotspot, sel bits 0..5 = manual trim (0 = use the learned value). */
-#define UR_CALL(b)    ((const volatile uint8_t *)(0xC23E370Fu + (b) * 0x28u))
-#include "urparse.h"
 #define SET_RD   ((int (*)(uint32_t, uint32_t, void *))0xc0011611u)
 #define SET_WR   ((int (*)(uint32_t, uint32_t, const void *))0xc00116c7u)
 #define TXCFG    ((volatile uint32_t *)0x80001F80u)
