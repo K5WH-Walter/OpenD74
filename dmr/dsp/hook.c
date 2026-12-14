@@ -1817,6 +1817,20 @@ COLD static void tx_voice(void *ctx, char d[49])
 #endif
 static const float tx_dv_k[8] = { TX_DV_K };
 static const float tx_dv_dc[8] = { TX_DV_DC };
+#ifdef D75
+/* D75 calibration, measured off air with an IC-9700 IF recording (re/d75_dsp_notes.md): the D74 factor 1.68 gave
+   +-1271 Hz outer deviation instead of +-1944, so 2.57. One unit of `out` is 0.289 Hz at that point.
+   Runtime override for calibration: TXCAL = {"TXCL", k x 1000, dc x 1000 (signed)} at 0x80001FA0, read with TXCFG
+   at each key-up; dc is a fraction of the stock GMSK peak like TX_DV_DC and shifts the carrier. */
+#define TXCAL_ADDR  0x80001FA0u
+#define TXCAL_MAGIC 0x4C435854u           /* "TXCL" */
+static float d75_k = 2.57f, d75_dcf;
+#define TXK   d75_k
+#define TXDCF d75_dcf
+#else
+#define TXK   tx_dv_k[tx_setting]
+#define TXDCF tx_dv_dc[tx_setting]
+#endif
 
 #define TX_PRE_BLOCKS 200                 /* 100 ms of stock D-STAR first: measure its peak */
 #ifdef TX_MEASURE
@@ -2111,6 +2125,11 @@ COLD static void tx_common(int16_t *out, int dv)
             tx_kind = 1;
 #ifdef D75                                 /* no TXCFG block: never turn a D-STAR key-up into something else */
             if (tx_on && !(dv && txcfg_read() && txcfg.src)) tx_on = 0;
+            {                                  /* txcfg_read() has just invalidated these lines in L1D */
+                const volatile uint32_t *c = (const volatile uint32_t *)TXCAL_ADDR;
+                d75_k = 2.57f; d75_dcf = 0.0f;
+                if (tx_on && c[0] == TXCAL_MAGIC) { d75_k = (float)c[1] * 0.001f; d75_dcf = (float)(int32_t)c[2] * 0.001f; }
+            }
 #endif
             if (tx_on && dv && txcfg_read()) {
                 if ((txcfg.mode & 0xFF) == 2) {                    /* UR "YSF"/"YSFnn": System Fusion */
@@ -2225,7 +2244,7 @@ COLD static void tx_common(int16_t *out, int dv)
             while ((int32_t)(now - own_ts2_tsc) > (int32_t)(TSC_PER_60MS * 16u)) own_ts2_tsc += TSC_PER_60MS * 16u;
             own_end_ms = clk_ms;
         }
-        dtx.amp = tx_dv_k[tx_setting] * (float)tx_peak;
+        dtx.amp = TXK * (float)tx_peak;
         ytx.amp = dtx.amp * TX_YSF_DEV;
         ntx.amp = dtx.amp * TX_NXDN_DEV;
         mtx.amp = dtx.amp * TX_M17_DEV;
@@ -2310,7 +2329,7 @@ COLD static void tx_common(int16_t *out, int dv)
 #ifdef TX_MEAS_STAIR
         tx_dc = (int)(tx_meas_dc[((dtx.count > 0 ? dtx.count - 1 : 0) / 4) % 6] * dtx.amp * (1.0f / 3.0f));
 #else
-        tx_dc = (int)(tx_dv_dc[tx_setting] * (float)tx_peak);
+        tx_dc = (int)(TXDCF * (float)tx_peak);
 #endif
         if (tx_hpc_ms[tx_setting] > 0.0f) {
             float kc = 1.0f / (tx_hpc_ms[tx_setting] * 48.0f), kl = 1.0f / (TX_HPC_LEAK * 48000.0f), c = 0;

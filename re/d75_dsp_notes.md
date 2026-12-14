@@ -493,3 +493,21 @@ python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin b
 - The transmit status records did not arrive over USB: the 24-entry status queue overflows and the last
   records of each batch are dropped (known upstream item). Read the counters with gmread instead, or drop the
   M17 records from builds without M17.
+
+## First DMR transmission, measured off air (image `tx1`, TXCFG poked: PC 9990, simplex)
+
+- Hotspot dashboard: nothing. Hook counters: DMR, 23 to hundreds of bursts, `tx_amp_used` 4404 (1.68 x 2622),
+  `tx_dmr_peak` 7247, transcoder 60 frames, no underruns.
+- Recording through an IC-9700 (FM, FIL1, USB output = 12 kHz IF, 48 kHz), demodulated on the PC
+  (Hilbert, mix from 12 kHz, phase difference, RRC matched filter, least-squares fit to the sync symbols):
+  - D75: 26 data syncs at 60 ms then 21 voice syncs at 360 ms, correlation 0.99, 30 ms bursts with carrier
+    between. Outer deviation 1271 Hz (nominal 1944). Centre -632 Hz.
+  - Hotspot (pi-star, simplex, TG 91): voice syncs at 360 ms, outer deviation 1820 Hz, centre +791 Hz.
+  - Polarity: the voice sync correlates with the same sign for both, so the D75's polarity is right.
+- So two faults: deviation at 65% (factor 1.68 -> 2.57), and the D75 1423 Hz below the hotspot's transmit
+  frequency. The second is oscillator error on both sides (the 9700 is the reference): hotspot about +790 Hz,
+  D75 about -630 Hz. Upstream handles this with the digital TX trim (ARM `trim.c`, not ported).
+- `out` scale at this operating point: 1271 Hz / 4404 = 0.289 Hz per unit.
+- Image `tx2`: D75 default factor 2.57, and a runtime calibration block TXCAL at 0x80001FA0
+  ("TXCL", k x 1000, dc x 1000) read with TXCFG at each key-up. dc is a fraction of the stock GMSK peak and
+  shifts the carrier: +1423 Hz needs about +1.88.
