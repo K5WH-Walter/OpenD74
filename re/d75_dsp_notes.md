@@ -483,3 +483,13 @@ python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin b
   `tools/thd75mem.py --regions txcfg dmr DST SRC pc|tg CC simplex|duplex` until the ARM side is ported.
 - `make d75-dsp` now passes the D74's on-air `DSP_FLAGS` (deviation factor 1.68 relative to the stock GMSK peak
   and so on). Those are calibrated for the D74 and unverified here.
+
+## Image `tx1` on hardware, stage 1 (stock D-STAR key-up, no TXCFG)
+
+- User: D-STAR transmit works and was heard on a second D-STAR radio. Receive unchanged.
+- Hook counters read from DSP memory afterwards: `tx_n` 1, `tx_dv` 1, `tx_blocks` 7166 (3.6 s), `tx_on` 0
+  (passed through), `tx_peak` 2622 (stock GMSK peak in `out` units), `tx_gs` shift 15 / gain 14840 (0.453),
+  `tx_lim` 32767. So the TX-active byte, the DV mode byte, the modulator buffer and the gain object are right.
+- The transmit status records did not arrive over USB: the 24-entry status queue overflows and the last
+  records of each batch are dropped (known upstream item). Read the counters with gmread instead, or drop the
+  M17 records from builds without M17.
