@@ -37,13 +37,18 @@ SECTIONS
   .sled_s : { *(.sled_s) } > SLEDS
 
   .shtext    : {
-    *hook.o(.text .text.*) *dmr_rx.o(.text .text.*) *(.l2text)              /* the D74's L2 set (link.ld) */
-    /* the per-frame stages: their cost is mostly code fetch (a stage runs with a cold cache) */
-    *voc.o(.text .text.*) *ambe3600x2450.o(.text .text.*) *ecc.o(.text .text.*) *mbelib.o(.text .text.*)
-    *mini_libc.o(.text .text.*) *ysf_rx.o(.text .text.* .ddrtext)
+    /* the D74's L2 set (link.ld), without the pager's sample loop (first feature to give way) */
+    *hook.o(.text .text.*) *dmr_rx.o(.text .text.*) EXCLUDE_FILE(*pocsag_rx.o) *(.l2text)
+    /* per-frame stages. Only what the AMBE decode path calls: the rest of mbelib is never run */
+    *voc.o(.text .text.*) *mini_libc.o(.text .text.*)
+    *ambe3600x2450.o(.text.mbe_decodeAmbe2450Parms .text.mbe_demodulateAmbe3600x2450Data .text.mbe_eccAmbe3600x2450C0 .text.mbe_eccAmbe3600x2450Data)
+    *mbelib.o(.text.mbe_initMbeParms .text.mbe_moveMbeParms .text.mbe_spectralAmpEnhance .text.mbe_useLastMbeParms)
+    *ecc.o(.text.mbe_golay2312)
+    *ysf_rx.o(.text .text.* .ddrtext)
+    *dmr_rx.o(.ddrtext)                                   /* DMR burst and LC decode */
   } > SHFREE
   __sh_end = .;
-  .ddrtext   : { *(.ddrtext) *(.text .text.*) } > DDRFREE
+  .ddrtext   : { *(.ddrtext) *(.l2text) *(.text .text.*) } > DDRFREE
   .ddrrodata : { *(.rodata .rodata.* .const .const.*) } > DDRFREE
   .ddrdata   : { *(.data .data.* .neardata .neardata.* .fardata .fardata.*) } > DDRFREE
   .lowbss (NOLOAD) : { *hook.o(.ddrbss) } > LOWFREE          /* 56 KB of hook.c state (P25 did not fit otherwise) */

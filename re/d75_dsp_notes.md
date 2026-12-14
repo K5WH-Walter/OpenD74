@@ -677,3 +677,12 @@ Image `sh1` (DSP `O1E`, hot code in shared RAM) on the radio, YSF reflector, 240
   the cause: it fires about 8 blocks after the frame is complete, and the stages are done within 4. Unexplained.
   One candidate, not tested: the stage in the previous block evicts the front end's data from L1D, and the front
   end pays to fetch it back from DDR.
+
+Image `sh1`, DMR on band B (channel 40), 60 s (`captures/d75_sh1_dmr.wav`): worst blocks 90k to 135k (three
+2 s windows above 127k), mean 53k to 67k, burst decode worst 52k (57k before, still in DDR), front end 27k to 28k
+mean, vocoder decode stage 54k, 24 vocoder underruns. DMR is now the tight mode: its burst decoder was the code
+left in DDR.
+
+Layout `sh2` (DSP `O1F`): the shared-RAM set drops the pager's sample loop and the mbelib / ambe / ecc functions
+the decode path never calls (9.4 KB) and takes dmr_rx.o's `.ddrtext` (burst and LC decode, 13.9 KB). 71.9 KB used,
+`__sh_end` 0x8001FA00.
