@@ -590,3 +590,12 @@ Differs or is now settled:
   About 0.9 dB per step at the low end and 0.6 dB per step at the top. Not measured above 75.
 - `spk_override` on the D75 uses that curve (16-entry table, step 8, flat above 112) whenever the stock AF is
   below rms 30, and the measured ratio otherwise.
+
+## Busy flag replaces the audio-on flag for the idle skip (image `m3`)
+
+- Image `m2`, band A in VFO, DV, UR = `TG91`: no audio at all, while FM channel 40 decodes. The per-band
+  "audio on" byte (0x11829DA5 + band) stays 0 in DV mode unless the signal is D-STAR, so the band was skipped.
+- Watched against CAT `BY 0` for 60 s with hotspot traffic coming and going, band A in DV: 0x1182A22A and
+  0x1182D5E5 (band A receive object + 0x3D) both follow BY exactly, the audio-on byte stays 0. The band B twins
+  are 0x1182A3A2 and 0x118305E5, which were in the earlier signal-to-noise diff for band B in FM.
+- `SQ_OPEN(b)` now reads object + 0x3D: 0x1182D5E5 + band * 0x3000.

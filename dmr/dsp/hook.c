@@ -79,10 +79,11 @@ COLD void *memcpy(void *d, const void *s, unsigned n) { unsigned char *p = d; co
 #define CHAN(b) (((int32_t **)0x1182D1B8)[b])
 #define IPC_SEQ_ADDR 0x800098A0u
 #define STOCK_TXPACK 0x11818E80u
-/* Per-band "audio on" flag: the ARM writes it to shared 0x80000479 + band (class 1 cmd 8, writer 0xC00BDAA0) when
-   the squelch opens or closes; this is the DSP's own copy in L2. The discriminator channels carry noise while
-   squelched, so the variance test alone never skips a band (re/d75_dsp_notes.md). */
-#define SQ_OPEN(b) (((const volatile uint8_t *)0x11829DA5u)[b] != 0)
+/* Per-band busy flag: byte +0x3D of the band's receive object (0x1182D5A8 band A, 0x118305A8 band B). It follows
+   the radio's own busy status (CAT BY) in FM and in DV. The discriminator channels carry noise while squelched, so
+   the variance test alone never skips a band. Not the "audio on" bytes at 0x11829DA5: in DV mode those only open
+   for D-STAR, which kept band A from ever decoding DMR there (re/d75_dsp_notes.md). */
+#define SQ_OPEN(b) (*(const volatile uint8_t *)(0x1182D5E5u + (b) * 0x3000u) != 0)
 /* TX object T = 0x11834580 (D74 0x11827448), same layout: found in live memory by its pointer fields, and the
    code uses the same offsets (776, 2328, 2330, 2394, 2430). State base 0x118335A8 (D74 0x11826700). */
 #define DV_RIDX_ADDR   0x118351C4u            /* T + 0xC44: stock DV generator ring read index */
