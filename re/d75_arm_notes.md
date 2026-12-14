@@ -34,3 +34,10 @@ branch and literal offsets.
 - 0xC00BD024(&payload, class, cmd, len) builds a command, 0xC00BD088 sends it. D74: 0xC00A6B38 / 0xC00A6B94.
 - 0xC00BDAA0(idx, v) writes the per-band audio flag to shared 0x80000479 + idx (class 1 cmd 8), see
   `re/d75_dsp_notes.md`.
+
+## Caller-ID pop-up on hardware (image `cid1`)
+
+- Boots, normal operation without a DMR signal. During DMR traffic on band B (single band) the pop-up shows at
+  the bottom of the screen, alternating "#91" and the DMR ID. That is `show_dmr`'s fallback: the combined text
+  does not fit any region of that side, and the font in use has no 'G'.
+- So the handler hook, message buffer, widget calls, region lookup and glyph tables are right on the D75.
