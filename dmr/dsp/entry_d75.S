@@ -110,3 +110,39 @@ dmr_txpack_l2:
         mvkh    .S2     dmr_txpack, B5
         b       .S2     B5
         nop     5
+
+; TX dispatcher: replaces the Swi body's CALLP at 0x11814D20 (to trampoline 0x118287C0 -> dispatcher 0x11813D20,
+; no arguments). Runs the stock dispatcher on the stock stack, then d75_tx_post() on the private TX stack.
+        .text
+        .global d75_txdisp
+d75_txdisp:
+        stw     .D2T2   B3, *B15--(8)
+        mvkl    .S2     0x118287C0, B5
+        mvkh    .S2     0x118287C0, B5
+        mvkl    .S2     d75_tx_ret1, B3
+        mvkh    .S2     d75_tx_ret1, B3
+        b       .S2     B5
+        nop     5
+d75_tx_ret1:
+        mvkl    .S1     dmr_tx_old_sp, A1
+        mvkh    .S1     dmr_tx_old_sp, A1
+        stw     .D1T2   B15, *A1
+        mvkl    .S2     dmr_txstack_top, B15
+        mvkh    .S2     dmr_txstack_top, B15
+        nop     1
+        addk    .S2     -16, B15
+        mvkl    .S2     d75_tx_post, B5
+        mvkh    .S2     d75_tx_post, B5
+        mvkl    .S2     d75_tx_ret2, B3
+        mvkh    .S2     d75_tx_ret2, B3
+        b       .S2     B5
+        nop     5
+d75_tx_ret2:
+        mvkl    .S1     dmr_tx_old_sp, A1
+        mvkh    .S1     dmr_tx_old_sp, A1
+        ldw     .D1T2   *A1, B15
+        nop     4
+        ldw     .D2T2   *++B15(8), B3
+        nop     4
+        b       .S2     B3
+        nop     5

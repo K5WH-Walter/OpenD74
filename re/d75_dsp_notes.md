@@ -464,3 +464,22 @@ python3 tools/dsp_patch.py re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin b
   arrived with the expected header and the ARM consumed it. The stock handler ignores cmd below 0x80.
 - This confirms `IPC_SEQ_ADDR` 0x800098A0, the L1D writeback at 0x01845040, the trampoline 0x118299E0 and the
   CHIPSIG write. `D75_NOMB` is no longer needed as the default.
+
+## Transmit hook (image `tx1`, not flashed yet)
+
+- TX object T = 0x11834580 (D74 0x11827448). Found in live L2 memory by its pointer fields: upsampler
+  {0x11835718, 0x11835858, 8, 80} at +8, buffers 0x118344E0 / 4500 / 4510 / 4520 at +28 to +40, modulator
+  buffer 0x11834530 (int16 x 24) at +44, mode byte at +24. The layout matches the D74's, and the code uses the
+  same offsets (776 for the DV sub-object, 2328 / 2330 ring index and ring, 2394, 2430 release flag).
+- So: ring index 0x118351C4, ring 0x118351C6 (6 x 9 bytes), PTT-released flag 0x11835206.
+- State base 0x118335A8 (D74 0x11826700): path select at +18, modulator gain object at +368 = 0x11833718
+  (reads shift 14, gain 16384).
+- Dispatcher: function 0x11813D20, entered through trampoline 0x118287C0, called by CALLP 0x11814D20 in the Swi
+  body, no arguments. It inlines the FM chain. The DV generator is still a function (0x11812BE0).
+  TX-active test 0x11825740(2) is a pure getter: byte 0x1183456C == 3.
+- Hook: `d75_txdisp` (entry_d75.S) replaces that CALLP, runs the stock dispatcher, then `d75_tx_post()` on the
+  private TX stack. It negates the modulator buffer into `out`, calls `tx_common`, and writes it back negated.
+- D75 rule: without a TXCFG block that has a source ID, a key-up is never altered. TXCFG comes from
+  `tools/thd75mem.py --regions txcfg dmr DST SRC pc|tg CC simplex|duplex` until the ARM side is ported.
+- `make d75-dsp` now passes the D74's on-air `DSP_FLAGS` (deviation factor 1.68 relative to the stock GMSK peak
+  and so on). Those are calibrated for the D74 and unverified here.

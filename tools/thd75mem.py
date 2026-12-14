@@ -60,7 +60,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--port', default='/dev/ttyACM0'); ap.add_argument('--base', default='c0000000')
     ap.add_argument('--regions', action='store_true')
-    ap.add_argument('cmd', choices=['read', 'probe', 'poke', 'rxmode']); ap.add_argument('args', nargs='*')
+    ap.add_argument('cmd', choices=['read', 'probe', 'poke', 'rxmode', 'txcfg']); ap.add_argument('args', nargs='*')
     a = ap.parse_args(); m = Mem(a.port, None if a.regions else int(a.base, 16))
     if a.cmd == 'probe':
         for n in (1, 16, 256):
@@ -74,6 +74,16 @@ def main():
         import struct
         m.poke(0x80001FC4, struct.pack('<II', RXM.index(a.args[0]), RXM.index(a.args[1])))
         m.poke(0x80001FC0, b'RXMD'); return
+    if a.cmd == 'txcfg':                    # txcfg off | txcfg dmr DST SRC pc|tg CC simplex|duplex [SLOT]
+        import struct                       # TXCFG (dmr/dsp/hook.c txcfg_t), magic last; lost at power-off
+        m.poke(0x80001F80, bytes(4))
+        if a.args[0] == 'off': return
+        kind, dst, src, flco, cc, mode = a.args[:6]
+        assert kind == 'dmr' and flco in ('pc', 'tg') and mode in ('simplex', 'duplex')
+        slot = int(a.args[6]) if len(a.args) > 6 else 2
+        w = 1 | (3 if flco == 'pc' else 0) << 8 | slot << 16 | int(cc) << 24 | (0x80000000 if mode == 'simplex' else 0)
+        m.poke(0x80001F84, struct.pack('<IIII', w, int(dst), int(src), 0) + b' ' * 12)
+        m.poke(0x80001F80, b'DMRT'); return
     addr, n = int(a.args[0], 16), int(a.args[1], 0)
     d = m.read(addr, n, progress=len(a.args) > 2)
     if len(a.args) > 2:

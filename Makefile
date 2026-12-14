@@ -35,7 +35,8 @@ D75_VER ?= 4f3032
 d75-dsp:
 	$(MAKE) -C dmr/dsp clean
 	$(MAKE) -C dmr/dsp image M17=0 ENTRY=entry_d75 LDS=link_d75.ld STOCK=../../$(D75_STOCK) IMAGE=../../build/d75_dsp_rx.bin \
-	    EXTRA="-DD75 $(D75_NOMB) -DDMR_MS_SYNC $(D75_EXTRA)" CALLPS="--callp 11808cc0=dmr_hook --callp 11813cdc=dmr_hook \
+	    EXTRA="-DD75 $(D75_NOMB) -DDMR_MS_SYNC $(DSP_FLAGS) $(D75_EXTRA)" CALLPS="--callp 11808cc0=dmr_hook --callp 11813cdc=dmr_hook \
+	    --callp 11814d20=d75_txdisp \
 	    --b 11814d2c=dmr_txpack_l2 --b 11814d38=dmr_txpack_l2 \
 	    --bytes 5fff0=4470312e30312e3030$(D75_VER):4470312e30312e3030523030"
 

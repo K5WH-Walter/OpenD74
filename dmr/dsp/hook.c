@@ -78,7 +78,17 @@ COLD void *memcpy(void *d, const void *s, unsigned n) { unsigned char *p = d; co
    the squelch opens or closes; this is the DSP's own copy in L2. The discriminator channels carry noise while
    squelched, so the variance test alone never skips a band (re/d75_dsp_notes.md). */
 #define SQ_OPEN(b) (((const volatile uint8_t *)0x11829DA5u)[b] != 0)
+/* TX object T = 0x11834580 (D74 0x11827448), same layout: found in live memory by its pointer fields, and the
+   code uses the same offsets (776, 2328, 2330, 2394, 2430). State base 0x118335A8 (D74 0x11826700). */
+#define DV_RIDX_ADDR   0x118351C4u            /* T + 0xC44: stock DV generator ring read index */
+#define DV_RING_ADDR   0x118351C6u            /* T + 0xC46: 6 x 9 bytes */
+#define DV_REL_ADDR    0x11835206u            /* T + 0xC86: PTT released */
+#define TXGAIN_ADDR    0x11833718u            /* state + 368: u16 shift, s16 gain (reads 14, 16384) */
 #else
+#define DV_RIDX_ADDR   0x1182808Cu
+#define DV_RING_ADDR   0x1182808Eu
+#define DV_REL_ADDR    0x118280CEu
+#define TXGAIN_ADDR    0x11826870u
 #define STOCK_TXPACK 0x11815120u
 #define CHAN(b) (((int32_t **)0x118273F0)[b])
 #define IPC_SEQ_ADDR 0x8000CA60u
@@ -1729,10 +1739,10 @@ COLD static void tx_voice(void *ctx, char d[49])
 /* once per DV TX block, after the stock generator ran */
 COLD static void xc_block(void)
 {
-    int r = *(volatile uint8_t *)0x1182808C;         /* stock DV generator: ring read index (obj 0x11827774 + 0x918) */
+    int r = *(volatile uint8_t *)DV_RIDX_ADDR;         /* stock DV generator: ring read index (obj 0x11827774 + 0x918) */
     static uint32_t tap_seq;
     if (xc_last_r >= 0 && r != xc_last_r && r < 6) {
-        const volatile uint8_t *f = (const volatile uint8_t *)0x1182808E + 9 * r;   /* ring obj+0x91A, 6 x 9 bytes */
+        const volatile uint8_t *f = (const volatile uint8_t *)DV_RING_ADDR + 9 * r;   /* ring obj+0x91A, 6 x 9 bytes */
         if (xc_busy()) xc_skip++;                    /* previous frame still in the pipeline: drop this one */
         else {
             xc_start((const unsigned char *)f);
@@ -1873,7 +1883,7 @@ COLD static void watch_block(const int16_t *out)
     if (w_pos >= 0 || !w_have) return;
     for (i = 0; i < 24; i++) if (out[i]) { w_lastnz = w_blocks; break; }
 #ifndef HOST
-    if (!w_rel && *(volatile uint8_t *)0x118280CE) w_rel = w_blocks + 1;   /* stock DV generator: PTT released */
+    if (!w_rel && *(volatile uint8_t *)DV_REL_ADDR) w_rel = w_blocks + 1;   /* stock DV generator: PTT released */
 #endif
     for (i = 0; i < W_N; i++) {
         uint32_t v = W_BASE[i], m = 1u << (i & 31);
@@ -2099,6 +2109,9 @@ COLD static void tx_common(int16_t *out, int dv)
             uint32_t dst = TX_DST, src = TX_SRC, flco = TX_FLCO, cc = 1;
             tx_slot = TX_SLOT;
             tx_kind = 1;
+#ifdef D75                                 /* no TXCFG block: never turn a D-STAR key-up into something else */
+            if (tx_on && !(dv && txcfg_read() && txcfg.src)) tx_on = 0;
+#endif
             if (tx_on && dv && txcfg_read()) {
                 if ((txcfg.mode & 0xFF) == 2) {                    /* UR "YSF"/"YSFnn": System Fusion */
                     int k;
@@ -2171,8 +2184,8 @@ COLD static void tx_common(int16_t *out, int dv)
         /* 0x1181aa00: DAC = (s16 gain @+2 * x) >> (u16 shift @+0), stored as int16 without
            saturation -> anything above lim wraps around to the opposite sign */
 #ifndef HOST
-        uint32_t sh = *(volatile uint16_t *)0x11826870;
-        int32_t  g  = *(volatile int16_t *)0x11826872;
+        uint32_t sh = *(volatile uint16_t *)TXGAIN_ADDR;
+        int32_t  g  = *(volatile int16_t *)(TXGAIN_ADDR + 2u);
 #else
         uint32_t sh = 0; int32_t g = 1;
 #endif
@@ -2243,10 +2256,10 @@ COLD static void tx_common(int16_t *out, int dv)
                just finished: ring obj+0x91A (6 x 9 bytes), read index obj+0x918, obj = 0x11827774 */
             static int vt_last = -1;
             static uint32_t vt_seq;
-            int r = *(volatile uint8_t *)0x1182808C;
+            int r = *(volatile uint8_t *)DV_RIDX_ADDR;
             if (tx_blocks <= 1) vt_last = -1;
             if (vt_last >= 0 && r != vt_last && r < 6) {             /* the frame the generator starts now */
-                const volatile uint8_t *f = (const volatile uint8_t *)0x1182808E + 9 * r;
+                const volatile uint8_t *f = (const volatile uint8_t *)DV_RING_ADDR + 9 * r;
                 enqueue3(0, 0xAC000000u | ((uint32_t)(tx_n & 0xFF) << 16) | (vt_seq++ & 0xFFFF),
                          ((uint32_t)f[0] << 24) | ((uint32_t)f[1] << 16) | ((uint32_t)f[2] << 8) | f[3],
                          ((uint32_t)f[4] << 24) | ((uint32_t)f[5] << 16) | ((uint32_t)f[6] << 8) | f[7],
@@ -2261,7 +2274,7 @@ COLD static void tx_common(int16_t *out, int dv)
                boundary it sends the D-STAR EOT, and the ARM keeps the transmitter on until that is out. Hold the
                flag clear (stock keeps sending frames, radio stays keyed) until our terminators are on air, then
                hand it back. Safety: never hold longer than TX_HOLD_MAX blocks. */
-            volatile uint8_t *rel = (volatile uint8_t *)0x118280CE;
+            volatile uint8_t *rel = (volatile uint8_t *)DV_REL_ADDR;
             if (!tx_rel && *rel) {
                 tx_rel = tx_blocks; tx_rel_units = dtx.n_units; tx_rel_bursts = dtx.n_bursts;
                 tx_stop_cur();
@@ -2375,6 +2388,23 @@ COLD static void dump_pump(void) { }
 #endif
 
 typedef void (*dv_gen_t)(void *obj, int16_t *out, void *in);
+
+#ifdef D75
+/* D75: the dispatcher 0x11813D20 inlines the FM chain, so the hook runs after the whole dispatcher instead
+   (entry_d75.S d75_txdisp replaces the Swi body's CALLP at 0x11814D20). The dispatcher has already written the
+   modulator buffer T+44 as -out[i]; undo that, run the common code, write it back.
+   TX active = byte 0x1183456C == 3 (what the dispatcher's own test 0x11825740(2) reads), DV = byte T+24 == 2. */
+COLD void d75_tx_post(void)
+{
+    int16_t *mod = (int16_t *)0x11834530u, out[24];
+    int i;
+    if (*(volatile uint8_t *)0x1183456Cu != 3) return;
+    tx_in = (const float *)0x118344E0u;              /* T+28: 16 kHz TX audio */
+    for (i = 0; i < 24; i++) out[i] = (int16_t)-mod[i];
+    tx_common(out, *(volatile uint8_t *)0x11834598u == 2);
+    for (i = 0; i < 24; i++) mod[i] = (int16_t)-out[i];
+}
+#endif
 
 /* FM: replaces CALLP 0x118067c0 at 0x1180bd8c */
 COLD void dmr_txmod_c(void *obj, int16_t *out, void *in, int flag)
