@@ -58,3 +58,10 @@ branch and literal offsets.
   (modes 0/6 use the frequency glyphs) and has not been seen on the D75.
 - Publishing is on by default from image `cid3`. `poke 80001F78 52584f46` ("RXOF") turns it off until the
   next power-on.
+
+## Image `cid3` on hardware: DMR receive without a PC
+
+- User checks, radio started without USB: DMR audio and caller-ID pop-up on a memory channel named "DMR hs",
+  no pop-up over an open menu, normal FM on a channel with another name. All good.
+- This is the first image where the radio does DMR receive by itself: ARM = reader + pop-up + RX mode
+  publishing (`build/d75_fw_cid.bin`), DSP = `make d75-dsp` (`Dp1.01.00O10`).
