@@ -637,3 +637,20 @@ FM: speaker records in the three YSF captures read AF rms 847 to 919 (w3, w4) an
 against the fallback's threshold of 30. Without the setting the radio discards the audio regardless, so the
 fallback never produced sound on its own. Removed from hook.c. The knob-to-gain table stays in this file's
 earlier section in case a DV path without the setting is ever wanted.
+
+## Code fetch cost: DDR against shared RAM (2026-12-14, image `b1`, `-DSLED`)
+
+Two 8 KB runs of 2000 `nop` on the same L1P sets, one at 0xC2096000 (DDR) and one at 0x80016000 (shared RAM), each
+timed cold (the other ran last) and warm, once every 2048 idle blocks. 127 runs, values steady within 0.5%:
+
+| | cold | warm | per 32-byte line fetched (251 lines) |
+|---|---|---|---|
+| DDR | 16,450 to 16,570 cycles | 2,013 | 58 cycles |
+| shared RAM | 9,709 to 9,723 | 2,013 | 31 cycles |
+
+- Shared RAM 0x8000E100 to 0x8001FFEF: zero in the image, zero in 193 read passes over 90 s with the user receiving,
+  keying up, using menus and toggling the display mode. Not covered: GPS logging, Bluetooth, APRS, recording.
+- `link_d75.ld` now has `SHFREE` (0x8000E100, 73.2 KB) and `.shtext`: the D74's L2 set (hook.o and dmr_rx.o text,
+  `.l2text`, 21.2 KB) plus the per-frame stages voc.o, ambe3600x2450.o, ecc.o, mbelib.o, mini_libc.o and ysf_rx.o.
+  69.5 KB used, `__sh_end` 0x8001F080. Still in DDR: dmr_rx.o's burst decode (`.ddrtext`, 13.9 KB), k5, golay24,
+  NXDN, P25, POCSAG, all transmit code.

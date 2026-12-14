@@ -17,6 +17,10 @@ MEMORY
   HIFREE  (rw)  : ORIGIN = 0xC20B8000, LENGTH = 0x8000
   /* -DSLED benchmark only (hook.c): two 8 KB code sleds on the same L1P sets (both 0x6000 mod 32 KB), one in DDR
      and one in the on-chip shared RAM, to compare the cost of fetching code from each */
+  /* SHFREE: top of the on-chip shared RAM, zero in the image and in 193 read passes across receive, transmit, menus
+     and display modes (re/d75_dsp_notes.md). A cache miss costs 31 cycles per 32-byte line from here against 58
+     from DDR (-DSLED benchmark below), so the per-block code that has no room in L2 goes here. */
+  SHFREE  (rwx) : ORIGIN = 0x8000E100, LENGTH = 0x11E00
   SLEDD   (rwx) : ORIGIN = 0xC2096000, LENGTH = 0x2000
   SLEDS   (rwx) : ORIGIN = 0x80016000, LENGTH = 0x2000
 }
@@ -32,7 +36,14 @@ SECTIONS
   .sled_d : { *(.sled_d) } > SLEDD
   .sled_s : { *(.sled_s) } > SLEDS
 
-  .ddrtext   : { *(.ddrtext) *(.l2text) *(.text .text.*) } > DDRFREE
+  .shtext    : {
+    *hook.o(.text .text.*) *dmr_rx.o(.text .text.*) *(.l2text)              /* the D74's L2 set (link.ld) */
+    /* the per-frame stages: their cost is mostly code fetch (a stage runs with a cold cache) */
+    *voc.o(.text .text.*) *ambe3600x2450.o(.text .text.*) *ecc.o(.text .text.*) *mbelib.o(.text .text.*)
+    *mini_libc.o(.text .text.*) *ysf_rx.o(.text .text.* .ddrtext)
+  } > SHFREE
+  __sh_end = .;
+  .ddrtext   : { *(.ddrtext) *(.text .text.*) } > DDRFREE
   .ddrrodata : { *(.rodata .rodata.* .const .const.*) } > DDRFREE
   .ddrdata   : { *(.data .data.* .neardata .neardata.* .fardata .fardata.*) } > DDRFREE
   .lowbss (NOLOAD) : { *hook.o(.ddrbss) } > LOWFREE          /* 56 KB of hook.c state (P25 did not fit otherwise) */
