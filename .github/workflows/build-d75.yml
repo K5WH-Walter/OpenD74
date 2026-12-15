@@ -1,0 +1,148 @@
+# Build the OpenD74 TH-D75 (V1.03) port as one flashable .KEX on GitHub Actions.
+#
+# Produces OpenD75.KEX = Kenwood's V1.03 updater content with two patched segments:
+#   FIRMWARE  (ARM)  build/d75_fw_cid.bin   gmread reader + caller ID, menus 993-997, UR targets, colour code
+#   DATA_00E0 (DSP)  build/d75_dsp_rx.bin   DMR/YSF/NXDN/P25 receive and transmit (no M17 on the D75)
+# The .KEX contains Kenwood code, and Kenwood's licence forbids redistribution, so:
+#   * the stock updater is fetched from a PRIVATE location you control (never committed here), and
+#   * the output is uploaded only as an AES-256 encrypted 7z, short retention.
+#
+# One-time setup (Settings > Secrets and variables > Actions > New repository secret):
+#   KENWOOD_D75_ZIP_URL  URL of TH-D75_V103E.zip (or TH-D75_V103_e.exe). Kenwood's own download works:
+#                        https://www.kenwood.com/i/products/info/amateur/image/TH-D75_V103E.zip
+#                        or a private GitHub repo via the API URL, e.g.
+#                        https://api.github.com/repos/K5WH-Walter/d74-vendor/contents/TH-D75_V103E.zip
+#   KENWOOD_ZIP_TOKEN    (optional) token sent as "Authorization: Bearer", and only when the URL is on
+#                        https://api.github.com/ -- fine-grained PAT, read-only "Contents" on that private repo.
+#                        Other URLs are fetched without it.
+#   ARTIFACT_PASSWORD    passphrase that encrypts the downloadable 7z.
+#
+# Run: Actions tab > "Build TH-D75 image" > Run workflow. Flash with tools/thd75flash.py (README.txt in the 7z).
+
+name: Build TH-D75 image
+
+on:
+  workflow_dispatch:
+    inputs:
+      thd75fw_ref:
+        description: "swiftraccoon/thd75-fw commit (extractor, KEX builder, flasher)"
+        type: string
+        default: "d216f8d6300496b45da72f6ad5745c7efbe8d329"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets
+        env:
+          URL: ${{ secrets.KENWOOD_D75_ZIP_URL }}
+          PW: ${{ secrets.ARTIFACT_PASSWORD }}
+        run: |
+          [ -n "$URL" ] || { echo "::error::Set the KENWOOD_D75_ZIP_URL secret (see the top of this workflow)"; exit 1; }
+          [ -n "$PW" ]  || { echo "::error::Set the ARTIFACT_PASSWORD secret (see the top of this workflow)"; exit 1; }
+
+      - name: Install host packages
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q build-essential curl xz-utils unzip p7zip-full \
+            libgmp-dev libmpfr-dev libmpc-dev libisl-dev zlib1g-dev gcc-arm-none-eabi
+          arm-none-eabi-gcc --version | head -1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: thd75-fw and Python venv
+        env:
+          REF: ${{ inputs.thd75fw_ref }}
+        run: |
+          git clone -q https://github.com/swiftraccoon/thd75-fw ref/thd75-fw
+          git -C ref/thd75-fw checkout -q "$REF"
+          python -m venv .venv
+          .venv/bin/pip install -q -r requirements.txt
+          .venv/bin/pip install -q -e ref/thd75-fw
+
+      - name: Restore tic6x-elf toolchain
+        id: tc
+        uses: actions/cache@v4
+        with:
+          path: toolchain
+          key: tic6x-${{ runner.os }}-${{ hashFiles('scripts/build_toolchain.sh') }}
+
+      - name: Build tic6x-elf toolchain (first run only, ~30-40 min)
+        if: steps.tc.outputs.cache-hit != 'true'
+        run: |
+          sh scripts/build_toolchain.sh
+          rm -rf toolchain/src
+
+      - name: Fetch stock V1.03 updater and extract
+        env:
+          URL: ${{ secrets.KENWOOD_D75_ZIP_URL }}
+          TOKEN: ${{ secrets.KENWOOD_ZIP_TOKEN }}
+        run: |
+          mkdir -p vendor
+          # The token is a GitHub credential: send it only to the GitHub API, never to kenwood.com or other hosts.
+          if [ -n "$TOKEN" ] && [[ "$URL" == https://api.github.com/* ]]; then
+            curl -fsSL -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github.raw" -o vendor/updater.bin "$URL"
+          else
+            curl -fsSL -o vendor/updater.bin "$URL"
+          fi
+          if unzip -tq vendor/updater.bin >/dev/null 2>&1; then
+            unzip -q vendor/updater.bin -d vendor
+            EXE=$(find vendor -iname 'TH-D75_V103*.exe' | head -1)
+          else
+            EXE=vendor/updater.bin
+          fi
+          [ -n "$EXE" ] && [ -f "$EXE" ] || { echo "::error::No TH-D75_V103*.exe found in the download"; exit 1; }
+          cp "$EXE" vendor/TH-D75_V103_e.exe
+          .venv/bin/thd75-extract vendor/TH-D75_V103_e.exe re/archive_fw/d75_v103/seg
+          test -f re/archive_fw/d75_v103/seg/FIRMWARE_0x00200000.bin
+          test -f re/archive_fw/d75_v103/seg/DATA_00E0_0x00E00000.bin
+
+      - name: Host checks
+        run: |
+          cc -Wall -o /tmp/cc_tag_check dmr/test/cc_tag_check.c && /tmp/cc_tag_check
+
+      - name: Build images and KEX
+        run: |
+          export PATH="$PWD/toolchain/bin:$PATH"
+          mkdir -p build
+          python3 d75/gmread/build.py
+          make -C dmr/arm -B d75
+          make d75-dsp
+          .venv/bin/python tools/thd75kex.py vendor/TH-D75_V103_e.exe build/OpenD75.KEX --name "OpenD75-K5WH-$(git rev-parse --short HEAD)" \
+              --firmware build/d75_fw_cid.bin --dsp build/d75_dsp_rx.bin --toml build/OpenD75.toml
+          .venv/bin/python tools/thd75flash.py build/OpenD75.KEX | tee build/dryrun.txt
+
+      - name: Package (encrypted)
+        env:
+          PW: ${{ secrets.ARTIFACT_PASSWORD }}
+        run: |
+          mkdir -p out
+          cp build/OpenD75.KEX build/dryrun.txt out/
+          SHA=$(sha256sum build/OpenD75.KEX | cut -d' ' -f1)
+          ( cd out && sha256sum OpenD75.KEX > SHA256SUMS.txt )
+          {
+            echo "OpenD75 (OpenD74 TH-D75 port) build $(git rev-parse --short HEAD)  $(date -u +%Y-%m-%dT%H:%MZ)"
+            echo "For TH-D75A/E with firmware V1.03 only (Menu 991). One file: FIRMWARE + DSP segments."
+            echo ""
+            echo "Programming mode: hold PTT + 1 while powering on."
+            echo "Dry run (no radio):   python tools/thd75flash.py OpenD75.KEX"
+            echo "Flash:                python tools/thd75flash.py OpenD75.KEX --sha256 $SHA --port COMx --execute"
+            echo "Recovery: flash the stock V1.03 KEX the same way (ref/thd75-fw docs/FLASHING.md, 'Stock recovery'),"
+            echo "or run Kenwood's own TH-D75 V1.03 updater."
+          } > out/README.txt
+          7z a -t7z -mhe=on -p"$PW" opend75-image.7z ./out/* >/dev/null
+          rm -rf out vendor re/archive_fw build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opend75-image-${{ github.run_number }}
+          path: opend75-image.7z
+          retention-days: 3
