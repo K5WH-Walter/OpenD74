@@ -1,6 +1,7 @@
 /* UR-field mode selector, shared by ui.c (D74) and callerid.c (D75). Needs UR_CALL(band) defined by the includer. */
 /* ---- UR-field mode selector ---- */
-typedef struct { int kind, flco, slot; uint32_t dst, dst2; } urmode_t;   /* kind 0 D-STAR, 1 DMR, 2 YSF, 3 NXDN (slot = RAN),
+typedef struct { int kind, flco, slot, cc; uint32_t dst, dst2; } urmode_t;   /* cc: DMR colour code from a UR
+                                                                                "C<n>" suffix, -1 = none */   /* kind 0 D-STAR, 1 DMR, 2 YSF, 3 NXDN (slot = RAN),
                                                                          4 M17 (dst/dst2 = destination text, 5 chars),
                                                                          5 P25 (dst = talkgroup, or unit ID with flco 1;
                                                                            src = DMR ID) */
@@ -13,7 +14,7 @@ static void parse_ur(uint32_t band, urmode_t *m)
     while (n < 8) { char c = (char)UR_CALL(band)[n]; if (!c) break; u[n++] = c; }
     while (n && u[n - 1] == ' ') n--;
     u[n] = 0;
-    m->kind = 0; m->flco = 0; m->slot = 2; m->dst = 0; m->dst2 = 0;
+    m->kind = 0; m->flco = 0; m->slot = 2; m->cc = -1; m->dst = 0; m->dst2 = 0;
     if (n > 3 && u[0] == 'M' && u[1] == '1' && u[2] == '7') {
         /* M17: "M17ECHO" (the hotspot gateway's echo), "M17672E" (reflector M17-672 E), "M17ALL" (broadcast).
            A bare "M17" is not a target (no accidental broadcast to the linked reflector): stays D-STAR */
@@ -64,7 +65,14 @@ static void parse_ur(uint32_t band, urmode_t *m)
     if (u[1] == (m->flco ? 'C' : 'G')) i = 2;
     for (; i < n && u[i] >= '0' && u[i] <= '9'; i++, nd++) v = v * 10u + (uint32_t)(u[i] - '0');
     if (!nd || v == 0 || v > 16777215u) return;
-    if (i + 2 == n && u[i] == '/' && (u[i + 1] == '1' || u[i + 1] == '2')) { m->slot = u[i + 1] - '0'; i += 2; }
+    if (i + 2 <= n && u[i] == '/' && (u[i + 1] == '1' || u[i + 1] == '2')) { m->slot = u[i + 1] - '0'; i += 2; }
+    if (i + 2 <= n && u[i] == 'C') {
+        /* colour code suffix (K5WH): "TG91C3", "T98006C3", "TG91/1C7", "PC9990C5"; 0..15, 1 or 2 digits */
+        int k = i + 1, cc = 0;
+        for (; k < n && k < i + 3 && u[k] >= '0' && u[k] <= '9'; k++) cc = cc * 10 + (u[k] - '0');
+        if (k != n || cc > 15) return;
+        m->cc = cc; i = k;
+    }
     if (i != n) return;
     m->kind = 1; m->dst = v;
 }

@@ -24,6 +24,7 @@
  *   "TG91", "T91"            DMR group call to TG 91
  *   "PC9990", "P3166650"     DMR private call
  *   ".../1", ".../2"         timeslot (default TS2)
+ *   "...C3", ".../1C12"      DMR colour code 0..15 (default CC 1, or a "CCn" memory-name tag on the D75)
  *   "YSF", "YSF12"           YSF V/D mode 2 (DG-ID 12), source = the D-STAR MY callsign
  *   anything else            D-STAR (stock)
  * The active band's UR line then reads "DMR TG91 TS2" / "YSF ALL" instead of the
@@ -162,6 +163,8 @@ static void publish_txcfg(const urmode_t *m)
     uint32_t mode = m->kind == 3 ? 3u | (uint32_t)m->flco << 8 | (uint32_t)m->slot << 24        /* NXDN: RAN */
                   : m->kind == 5 ? 5u | p25_tx_nac() << 8 | (uint32_t)m->flco << 20 | 1u << 21  /* P25: NAC, unit call */
                                  : (uint32_t)m->kind | (uint32_t)m->flco << 8 | (uint32_t)m->slot << 16 | 1u << 24;   /* CC 1 */
+    if (m->kind == 1 && m->cc >= 0)                /* UR "C<n>" suffix; bit 28: explicit, so CC 0 works (hook.c) */
+        mode = (mode & ~(0xFFu << 24)) | (uint32_t)m->cc << 24 | 1u << 28;
     uint32_t c[3];
     const volatile uint8_t *my = MY_CALL(MY_SEL < 6 ? MY_SEL : 0);
     int i;
@@ -253,6 +256,7 @@ static void post_ur(int sel, const urmode_t *m)
         /* talkgroup with a name (TGS.DB): "TG91 Worldwide", "TG91/1 Worldwide" when TS1 */
         p = put_s(p, "TG"); p = put_dec(p, m->dst);
         if (m->slot == 1) p = put_s(p, "/1");
+        if (m->cc >= 0) { *p++ = 'C'; p = put_dec(p, (uint32_t)m->cc); }
         *p++ = ' ';
         while (*nm && p < t + sizeof t - 1) *p++ = *nm++;
         *p = 0;
@@ -260,6 +264,7 @@ static void post_ur(int sel, const urmode_t *m)
         p = put_s(p, "DMR ");
         p = put_s(p, m->flco ? "PC" : "TG"); p = put_dec(p, m->dst);
         p = put_s(p, " TS"); *p++ = (char)('0' + m->slot);
+        if (m->cc >= 0) { p = put_s(p, " C"); p = put_dec(p, (uint32_t)m->cc); }
         *p = 0;
         if (p - t > UR_W) { for (i = 0; t[i + 4]; i++) t[i] = t[i + 4]; t[i] = 0; }   /* drop "DMR " */
     } else if (m->kind == 3) {

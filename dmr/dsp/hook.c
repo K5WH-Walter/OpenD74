@@ -2507,9 +2507,7 @@ COLD static void tx_common(int16_t *out, int dv)
                     dst = txcfg.dst; flco = (txcfg.mode >> 8) & 0xFF;
                     tx_slot = ((txcfg.mode >> 16) & 0xFF) == 1 ? 1 : 2;
                     if ((txcfg.mode >> 24) & 0xF) cc = (txcfg.mode >> 24) & 0xF;
-#ifdef D75
                     if (txcfg.mode & 1u << 28) cc = (txcfg.mode >> 24) & 0xF;   /* explicit, so colour code 0 works */
-#endif
                     if (txcfg.src) src = txcfg.src;
                 }
             }

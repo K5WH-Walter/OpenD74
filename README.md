@@ -243,6 +243,7 @@ our mode targets (for example `TG91`) listens for that mode instead.
 |---|---|
 | `TG91`, `T91` | DMR group call to TG 91 (timeslot 2) |
 | `TG91/1` | the same on timeslot 1 |
+| `TG91C3`, `T98006C3`, `TG91/1C7` | DMR with colour code 3 / 3 / 7 (0–15; default 1). Goes after the timeslot. Also works on private calls: `PC9990C5` |
 | `PC9990`, `P3100000` | DMR private call (9990 = BrandMeister parrot) |
 | `YSF`, `YSF12` | YSF V/D mode 2, DG-ID 0 / 12; source = your D-STAR MY callsign |
 | `NX202`, `NX202/5` | NXDN talk group 202 (RAN 1 by default, here 5) |
@@ -252,7 +253,9 @@ our mode targets (for example `TG91`) listens for that mode instead.
 | `U3100000` | P25 unit call to ID 3100000 (shown as `P25 U3100000`) |
 | anything else | D-STAR (stock) |
 
-The UR line then shows the target, for example `DMR TG91 TS2` or a talkgroup name from the SD card. Set your IDs
+The UR line then shows the target, for example `DMR TG91 TS2` or a talkgroup name from the SD card.
+The UR field holds 8 characters, so use the short `T` form for long talkgroups (`T98006C3`). On the TH-D75 a
+`CCn` tag in the memory name (for example `DMR BM CC3`) also sets the colour code; a `C<n>` suffix in the UR call wins. Set your IDs
 under **Menu → Configuration → System**:
 - **993 DMR ID**;
 - **994 NXDN ID**;
