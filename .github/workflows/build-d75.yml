@@ -8,11 +8,13 @@
 #   * the output is uploaded only as an AES-256 encrypted 7z, short retention.
 #
 # One-time setup (Settings > Secrets and variables > Actions > New repository secret):
-#   KENWOOD_D75_ZIP_URL  URL of your own copy of TH-D75_V103E.zip (or TH-D75_V103_e.exe).
-#                        Easiest: the same private repo as the D74 one, e.g. K5WH-Walter/d74-vendor, and the API URL
+#   KENWOOD_D75_ZIP_URL  URL of TH-D75_V103E.zip (or TH-D75_V103_e.exe). Kenwood's own download works:
+#                        https://www.kenwood.com/i/products/info/amateur/image/TH-D75_V103E.zip
+#                        or a private GitHub repo via the API URL, e.g.
 #                        https://api.github.com/repos/K5WH-Walter/d74-vendor/contents/TH-D75_V103E.zip
-#   KENWOOD_ZIP_TOKEN    (optional) token sent as "Authorization: Bearer" -- fine-grained PAT, read-only "Contents"
-#                        on that private repo. Leave unset for a plain URL.
+#   KENWOOD_ZIP_TOKEN    (optional) token sent as "Authorization: Bearer", and only when the URL is on
+#                        https://api.github.com/ -- fine-grained PAT, read-only "Contents" on that private repo.
+#                        Other URLs are fetched without it.
 #   ARTIFACT_PASSWORD    passphrase that encrypts the downloadable 7z.
 #
 # Run: Actions tab > "Build TH-D75 image" > Run workflow. Flash with tools/thd75flash.py (README.txt in the 7z).
@@ -79,13 +81,14 @@ jobs:
           sh scripts/build_toolchain.sh
           rm -rf toolchain/src
 
-      - name: Fetch stock V1.03 updater (private) and extract
+      - name: Fetch stock V1.03 updater and extract
         env:
           URL: ${{ secrets.KENWOOD_D75_ZIP_URL }}
           TOKEN: ${{ secrets.KENWOOD_ZIP_TOKEN }}
         run: |
           mkdir -p vendor
-          if [ -n "$TOKEN" ]; then
+          # The token is a GitHub credential: send it only to the GitHub API, never to kenwood.com or other hosts.
+          if [ -n "$TOKEN" ] && [[ "$URL" == https://api.github.com/* ]]; then
             curl -fsSL -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github.raw" -o vendor/updater.bin "$URL"
           else
             curl -fsSL -o vendor/updater.bin "$URL"
